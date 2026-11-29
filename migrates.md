@@ -1,4 +1,4 @@
-# migrates.md — django-trusts-zero 0.12.0.dev0
+# migrates.md — django-trusts-zero 1.1.0b1
 
 This file is the **executable 0.x → Zero route**. Stored schema and
 authorization **data** stay compatible. Public **imports and settings**
@@ -44,7 +44,7 @@ Execute in this order. Fail closed at each step.
 
 ## Package / settings / AppConfig / backend
 
-| Surface | Old (django-trusts 0.x) | New (`django-trusts-zero==0.12.0.dev0`) |
+| Surface | Old (django-trusts 0.x) | New (`django-trusts-zero==1.1.0b1`) |
 | --- | --- | --- |
 | Distribution | `django-trusts` (library + concrete models) | `django-trusts` (library) + `django-trusts-zero` |
 | `INSTALLED_APPS` | `'trusts'` | **`'trusts.zero.apps.ZeroConfig'` only**. Do not add `'trusts'`. |
@@ -67,7 +67,7 @@ Execute in this order. Fail closed at each step.
 | `AUTHENTICATION_BACKENDS = ['trusts.backends.TrustModelBackend']` | **`ImproperlyConfigured`** naming `trusts.zero.backends.TrustModelBackend`. No forwarding. |
 | Both backend paths listed | **`ImproperlyConfigured`** (old path is not Zero identity) |
 | Canonical path missing | **`ImproperlyConfigured`** from `ZeroConfig.ready()` |
-| django-trusts below `1.0.0rc1` | **Metadata refuse** (`Requires-Dist: django-trusts>=1.0.0rc1,<2`) and **startup belt** `ImproperlyConfigured` if `TrustsImplementationConfig` is missing |
+| django-trusts below `1.1.0b1` | **Metadata refuse** (`Requires-Dist: django-trusts>=1.1.0b1,<2`) and **startup belt** `ImproperlyConfigured` if `TrustsImplementationConfig` is missing |
 
 Do **not** add transparent core-path forwarding or make the old backend
 path succeed.
@@ -472,7 +472,7 @@ Then:
 - [ ] Confirm model labels, migration keys, permissions, and representative rows are unchanged.
 - [ ] Run `create_trust_root` if the root row is missing. Dry-run, then optionally `--apply`, `grandfather_trust_group_permissions` if you want former implicit group-derived Trust access copied into local TGP rows. Run `update_roles_permissions` if `Meta.roles` / `Meta.content_roles` changed.
 - [ ] Confirm object/list authorization, fail-closed anonymous/inactive/undeclared cases, and fixed query counts.
-- [ ] Confirm `pip` refuses django-trusts below `1.0.0rc1` against this wheel (`django-trusts>=1.0.0rc1,<2`).
+- [ ] Confirm `pip` refuses django-trusts below `1.1.0b1` against this wheel (`django-trusts>=1.1.0b1,<2`).
 - [ ] Confirm `pip uninstall django-trusts-zero` does not delete `trusts/__init__.py`.
 - [ ] Confirm uninstalling core makes `trusts.zero.backends` unusable.
 - [ ] Replace `Content.grant`/`revoke`, `Trust.associate_group`/`grant_group_permission`/`revoke_group_permission`/`set_group_permissions`, and `TrustGroup.grant_permission`/`revoke_permission`/`set_permissions` with the ORM snippets above. Do not restore those methods.
@@ -482,7 +482,7 @@ Then:
 - [ ] Confirm that raise happens before the builder is invoked.
 - [ ] Search application-facing Zero paths for `register_relationship(`, `permission_in(`, `register_permission_condition(`, `handle`, `.registry` used for donation idempotency, and Core pin `e9fd4cd4f77624f3d5351b505808c1d6fa8bcbc4`. Literal Python `in` stays unsupported. Classify genuine Core-internal test fixtures separately.
 - [ ] Do not apply a new Trusts schema or data migration; none was added.
-- [ ] Leave Zero package version at `0.12.0.dev0` and django-trusts floor at `1.0.0rc1`.
+- [ ] Confirm Zero package version is `1.1.0b1` and the django-trusts floor is `>=1.1.0b1,<2`.
 
 ## Named-filter `has_perm` (#181 compatibility)
 

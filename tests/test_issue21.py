@@ -121,6 +121,26 @@ class ZeroMigratesRouteTest(SimpleTestCase):
         self.assertIn("0001_initial", text)
         self.assertIn("0002_trustgroup", text)
         self.assertIn("django-trusts>=1.1.0b1,<2", text)
+        self.assertIn("# migrates.md — django-trusts-zero 1.1.0b1", text)
+        self.assertIn("New (`django-trusts-zero==1.1.0b1`)", text)
+        self.assertIn("django-trusts below `1.1.0b1`", text)
+        self.assertIn(
+            "Requires-Dist: django-trusts>=1.1.0b1,<2",
+            text,
+        )
+        self.assertIn(
+            "Confirm `pip` refuses django-trusts below `1.1.0b1` against this wheel "
+            "(`django-trusts>=1.1.0b1,<2`)",
+            text,
+        )
+        self.assertIn(
+            "Confirm Zero package version is `1.1.0b1` and the django-trusts floor is "
+            "`>=1.1.0b1,<2`",
+            text,
+        )
+        self.assertNotIn("Leave Zero package version at `0.12.0.dev0`", text)
+        self.assertNotIn("0.12.0.dev0", text)
+        self.assertNotIn("1.0.0rc1", text)
         self.assertIn("set_condition_lookup", text)
         self.assertIn("include('trusts.zero.urls')", text)
         self.assertIn("create_trust_root", text)
