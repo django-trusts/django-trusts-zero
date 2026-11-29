@@ -1,5 +1,5 @@
 # Runtime requirements. pyproject.toml is authoritative.
-# django-trusts>=1.0.0rc1,<2 does not match PyPI 0.10.x. Until 1.x is
+# django-trusts>=1.1.0b1,<2 does not match PyPI 0.10.x. Until 1.1.0b1 is
 # published, install a path/git django-trusts first or use the companion wheel.
 Django>=6.1,<6.2
-django-trusts @ git+https://github.com/django-trusts/django-trusts.git@471fe70f9c52a5fe0611e8cefaaa65be48b567cb
+django-trusts @ git+https://github.com/django-trusts/django-trusts.git@d5050a824b599e7f23a3f0b9998b2dccb6cba6c3

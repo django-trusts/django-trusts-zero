@@ -9,7 +9,7 @@ Unrelated to Zero Trust network architecture.
 Do **not** install a core Django app, call `kernel_config()`, list
 `trusts.backends.TrustModelBackend`, or plan a later `dev4` cleanup.
 Those surfaces are gone on the supported core library. The core floor
-is `django-trusts>=1.0.0rc1,<2`. Do not follow a companion-SHA
+is `django-trusts>=1.1.0b1,<2`. Do not follow a companion-SHA
 staircase.
 
 ## Audience
@@ -570,7 +570,7 @@ Migration-bot checklist:
 
 ## Public companion API (Core #338)
 
-django-trusts `471fe70f9c52a5fe0611e8cefaaa65be48b567cb` is the
+django-trusts `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3` (`1.1.0b1`) is the
 companion this Zero tree pairs with. Registration and queries use that
 public surface:
 

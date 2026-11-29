@@ -63,7 +63,7 @@ class ZeroDocumentationSurfaceTest(SimpleTestCase):
         self.assertIn('project = "django-trusts-zero"', conf)
         self.assertIn('author = "BeeDesk, Inc."', conf)
         self.assertIn('copyright = "2015-2026, BeeDesk, Inc."', conf)
-        self.assertIn('version = "0.12.0.dev0"', conf)
+        self.assertIn('version = "1.1.0b1"', conf)
 
         pyproject = (ROOT / "pyproject.toml").read_text()
         self.assertIn(
@@ -120,7 +120,7 @@ class ZeroMigratesRouteTest(SimpleTestCase):
         self.assertIn("from trusts.zero.models import", text)
         self.assertIn("0001_initial", text)
         self.assertIn("0002_trustgroup", text)
-        self.assertIn("django-trusts>=1.0.0rc1,<2", text)
+        self.assertIn("django-trusts>=1.1.0b1,<2", text)
         self.assertIn("set_condition_lookup", text)
         self.assertIn("include('trusts.zero.urls')", text)
         self.assertIn("create_trust_root", text)
