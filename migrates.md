@@ -134,10 +134,10 @@ Deleted Zero model static methods — no forwarding alias on `Content` or
 | --- | --- |
 | `Content.register_permission_condition` | `registry.add_named_filter(..., predicate=...)` |
 | `Content.register_content` | `register_zero_content(registry, Model)` plus `registry.add_named_filter` for V1 names |
-| `Content.get_permission_condition_record` | Core-internal `backend.registry.get_permission_condition_record` |
-| `Content.get_permission_condition_func` | Deleted. Records are IR-only (`record.expr`) |
-| `Content.iter_permission_conditions` | Core-internal `backend.registry.iter_permission_conditions` or `trusts.checks.iter_live_permission_conditions` |
-| `Content._conditions` | Per-backend `TrustsRegistry.conditions` |
+| `Content.get_permission_condition_record` | **Deleted.** Application code must not introspect stored named-filter records. Register with `registry.add_named_filter` only. |
+| `Content.get_permission_condition_func` | **Deleted.** Builders run once at registration; stored named filters are IR inside the catalog. No public callable on records for application code. |
+| `Content.iter_permission_conditions` | **Deleted.** No public iterator over stored filters. Audit what you registered in your own code or use `policy_document(backend=...)` for a backend snapshot. |
+| `Content._conditions` | **Deleted.** No `.conditions` bag on models. Named filters live in the catalog built from `register` / `add_named_filter`. |
 | `Junction.register_junction` | `register_zero_relations(registry)` |
 | `from trusts.conditions import condition_refs` in production / Meta | Builder `lambda u, p, o: ...` or a named `def` |
 | `backend.register_relationship(...)` / `backend.register_permission_condition(...)` | `registry.register(trust=..., condition=lambda t: ...)` / `registry.add_named_filter(..., predicate=...)` |
@@ -352,10 +352,10 @@ registered in `ZeroConfig.ready()` or by importing `trusts.zero.models`.
 Meta options on this cut; register V1 names with
 ``registry.add_named_filter(..., predicate=...)``.
 
-`has_trust_row_perm` uses `Trust.objects.filter_by_user_content_perm`
-/ public Core `filter_by_permitted_content` (via
-``trusts.zero.query.filter_scope_rows``). There is no Zero wrapper and
-no `trust_grant_q` fallback.
+`has_trust_row_perm` uses `Trust.objects.filter_by_user_content_perm`,
+which calls Zero's ``filter_scope_rows`` codec around public Core
+``filter_by_permitted_content``. There is no deleted ``trust_grant_q``
+fallback.
 
 ## Write conveniences (direct ORM)
 

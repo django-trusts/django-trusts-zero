@@ -148,6 +148,17 @@ class ZeroMigratesRouteTest(SimpleTestCase):
         self.assertNotIn("donate_content_permission_conditions", text)
         self.assertIn("register_zero_meta_option_names", text)
         self.assertIn("from trusts.errors import PermissionConditionError", text)
+        deleted_start = text.index("Deleted Zero model static methods")
+        deleted_section = text[deleted_start:text.index("Arbitrary", deleted_start)]
+        self.assertNotIn("backend.registry.get_permission_condition_record", deleted_section)
+        self.assertNotIn("backend.registry.iter_permission_conditions", deleted_section)
+        self.assertNotIn("iter_live_permission_conditions", deleted_section)
+        self.assertNotIn("trusts.checks", deleted_section)
+        self.assertNotIn("TrustsRegistry.conditions", deleted_section)
+        self.assertIn(
+            "Application code must not introspect stored named-filter records",
+            deleted_section,
+        )
         self.assertIn("set_condition_lookup", text)
         self.assertIn("include('trusts.zero.urls')", text)
         self.assertIn("create_trust_root", text)
