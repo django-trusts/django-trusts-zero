@@ -104,9 +104,9 @@ content model:
        "add",
    )
 
-That scope projection is implemented by core ``filter_authorized_scopes``.
-The shared query primitives are ``granted`` and ``filter_authorized_scopes``;
-malformed, unsupported, or unregistered policy fails closed.
+That scope projection uses Zero's ``filter_scope_rows``, which wraps public
+Core ``filter_by_permitted_content``. Malformed, unsupported, or unregistered
+policy fails closed.
 
 Register protected content
 --------------------------

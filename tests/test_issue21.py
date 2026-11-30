@@ -36,6 +36,7 @@ class ZeroDocumentationSurfaceTest(SimpleTestCase):
             "handle.register_permission_condition",
             "register_zero_content(handle, Receipt)",
             "View decorators remain core APIs",
+            "filter_authorized_scopes",
         )
         self.assertEqual([name for name in forbidden if name in rst], [])
 
@@ -44,8 +45,8 @@ class ZeroDocumentationSurfaceTest(SimpleTestCase):
             "trusts.zero.apps.ZeroConfig",
             "trusts.zero.backends.TrustModelBackend",
             "from trusts.zero.models import",
-            "granted",
-            "filter_authorized_scopes",
+            "filter_scope_rows",
+            "filter_by_permitted_content",
             "register_zero_content",
             "register_zero_content(registry, Receipt)",
             "trusts.zero.urls",
