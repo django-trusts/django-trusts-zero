@@ -1,7 +1,7 @@
 """Zero #32: migrate donation to the final configured-backend methods.
 
 Paired against the exact django-trusts candidate
-``e19f2fdb0b9bf281c72b3baedae9948d1b7c7bfc``.
+``c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9``.
 """
 
 from pathlib import Path
@@ -24,7 +24,7 @@ from trusts.errors import TrustsConfigurationError
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_PIN = 'e19f2fdb0b9bf281c72b3baedae9948d1b7c7bfc'
+CORE_PIN = 'c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9'
 STALE_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
 STALE_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
 STALE_R5B = '91e1fb690e14a88626ff3c1c05b137da96c6b254'
@@ -195,10 +195,10 @@ class ZMethodsAuthorizationTests(TestCase):
         self.assertTrue(settlor.has_perm('trusts.change_trust:own', self.child))
         self.assertTrue(other.has_perm('trusts.change_trust', self.child))
         self.assertFalse(other.has_perm('trusts.change_trust:own', self.child))
-        owned = set(Trust.objects.permitted('change:own', settlor))
+        owned = set(Trust.objects.permitted(settlor, 'change:own'))
         self.assertIn(self.child, owned)
         self.assertNotIn(self.foreign, owned)
-        self.assertNotIn(self.child, set(Trust.objects.permitted('change:own', other)))
+        self.assertNotIn(self.child, set(Trust.objects.permitted(other, 'change:own')))
 
         self.assertTrue(
             settlor.has_perm('trusts_zero_tests.read_ticket:own', self.ticket),
@@ -207,7 +207,7 @@ class ZMethodsAuthorizationTests(TestCase):
             settlor.has_perm('trusts_zero_tests.read_ticket:own', self.other_ticket),
         )
         self.assertEqual(
-            set(Ticket.objects.permitted('read:own', settlor)),
+            set(Ticket.objects.permitted(settlor, 'read:own')),
             {self.ticket},
         )
 

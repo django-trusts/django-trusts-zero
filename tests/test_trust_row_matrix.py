@@ -134,7 +134,7 @@ class TrustRowPermissionMatrixTests(TestCase):
         self._assert_rows(self.superuser, 'change', set())
         self.assertTrue(self.superuser.has_perm('trusts.change_trust', self.child))
         self.assertFalse(
-            list(Trust.objects.permitted('change', self.superuser)),
+            list(Trust.objects.permitted(self.superuser, 'change')),
         )
         self._reset()
         # Alice settlor of org and child, with no grant.
@@ -232,7 +232,7 @@ class TrustRowPermissionMatrixTests(TestCase):
         code = 'trusts_zero_tests.read_category'
         self.assertEqual(
             alice.has_perm(code, category),
-            category in list(Category.objects.permitted('read', alice)),
+            category in list(Category.objects.permitted(alice, 'read')),
         )
         self.assertTrue(alice.has_perm(code, category))
         self.assertIn(
@@ -248,27 +248,27 @@ class TrustRowPermissionMatrixTests(TestCase):
         )
         for perm in (self.change_group, 'auth.change_group'):
             with self.subTest(perm=perm):
-                self.assertFalse(list(Trust.objects.permitted(perm, alice)))
-                self.assertFalse(list(Category.objects.permitted(perm, alice)))
+                self.assertFalse(list(Trust.objects.permitted(alice, perm)))
+                self.assertFalse(list(Category.objects.permitted(alice, perm)))
                 self.assertFalse(
                     PermittedUsersMixin.get_permitted_users(category, perm).exists()
                 )
                 self.assertFalse(
                     PermittedUsersMixin.get_permitted_users(self.org, perm).exists()
                 )
-        self.assertFalse(list(Trust.objects.permitted(self.read_category, alice)))
-        self.assertIn(category, list(Category.objects.permitted(self.read_category, alice)))
+        self.assertFalse(list(Trust.objects.permitted(alice, self.read_category)))
+        self.assertIn(category, list(Category.objects.permitted(alice, self.read_category)))
         self.assertFalse(
             PermittedUsersMixin.get_permitted_users(self.org, self.read_category).exists()
         )
         self.assertFalse(alice.has_perm('auth.change_group', category))
         self.assertFalse(alice.has_perm('auth.change_group', self.org))
         self.assertFalse(
-            list(Category.objects.permitted('no_such_codename', alice)),
+            list(Category.objects.permitted(alice, 'no_such_codename')),
         )
         self.assertFalse(self.inactive.has_perm(code, category))
-        self.assertFalse(list(Category.objects.permitted('read', self.inactive)))
-        self.assertFalse(list(Category.objects.permitted('read', self.anon)))
+        self.assertFalse(list(Category.objects.permitted(self.inactive, 'read')))
+        self.assertFalse(list(Category.objects.permitted(self.anon, 'read')))
 
 
     def test_permission_identity_is_checked_when_the_queryset_runs(self):
@@ -327,8 +327,8 @@ class TrustRowPermissionMatrixTests(TestCase):
         )
         category = Category.objects.create(trust=self.org, name='later-cat')
         alice = self._reload(self.alice)
-        listed = Category.objects.permitted('read', alice)
-        by_instance = Category.objects.permitted(self.read_category, alice)
+        listed = Category.objects.permitted(alice, 'read')
+        by_instance = Category.objects.permitted(alice, self.read_category)
         self.assertIn(category, list(listed.all()))
         self.assertIn(category, list(by_instance.all()))
         try:
@@ -425,9 +425,9 @@ class TrustRowPermissionMatrixTests(TestCase):
         TrustUserPermission.objects.create(
             trust=self.org, entity=alice, permission=self.read_category,
         )
-        self.assertIn(category, list(Category.objects.permitted('read', alice)))
+        self.assertIn(category, list(Category.objects.permitted(alice, 'read')))
         self.assertIn(
-            category, list(Category.objects.permitted(self.read_category, alice)),
+            category, list(Category.objects.permitted(alice, self.read_category)),
         )
         self.assertTrue(alice.has_perm('trusts_zero_tests.read_category', category))
         self.assertEqual(
@@ -439,7 +439,7 @@ class TrustRowPermissionMatrixTests(TestCase):
             'other_app.change_trust',
         )
         for perm in ('other_app.read_category', foreign_read):
-            self.assertNotIn(category, list(Category.objects.permitted(perm, alice)))
+            self.assertNotIn(category, list(Category.objects.permitted(alice, perm)))
             self.assertFalse(alice.has_perm(
                 perm if isinstance(perm, str) else 'other_app.read_category',
                 category,
@@ -448,7 +448,7 @@ class TrustRowPermissionMatrixTests(TestCase):
                 PermittedUsersMixin.get_permitted_users(category, perm).exists()
             )
         for perm in ('other_app.change_trust', foreign):
-            self.assertFalse(list(Trust.objects.permitted(perm, alice)))
+            self.assertFalse(list(Trust.objects.permitted(alice, perm)))
             self.assertFalse(alice.has_perm('other_app.change_trust', self.org))
             self.assertFalse(alice.has_perm('other_app.change_trust', self.child))
             self.assertFalse(

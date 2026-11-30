@@ -106,7 +106,7 @@ class TicketPermittedTest(TestCase):
         return {obj.pk for obj in Ticket.objects.all() if user.has_perm(perm, obj)}
 
     def test_alice_tup_grants_sibling_tickets_on_trust_a_not_b(self):
-        qs = Ticket.objects.permitted(self.change_code, self.alice)
+        qs = Ticket.objects.permitted(self.alice, self.change_code)
         self.assertEqual(_pks(qs), {self.ticket_a1.pk, self.ticket_a2.pk})
         self.assertTrue(self.alice.has_perm(self.change_code, self.ticket_a1))
         self.assertTrue(self.alice.has_perm(self.change_code, self.ticket_a2))
@@ -114,11 +114,11 @@ class TicketPermittedTest(TestCase):
 
     def test_bob_without_tup_is_denied(self):
         self.assertFalse(self.bob.has_perm(self.change_code, self.ticket_a1))
-        self.assertFalse(Ticket.objects.permitted(self.change_code, self.bob).exists())
+        self.assertFalse(Ticket.objects.permitted(self.bob, self.change_code).exists())
 
     def test_wrong_permission_is_denied(self):
         self.assertFalse(self.alice.has_perm(self.add_code, self.ticket_a1))
-        self.assertFalse(Ticket.objects.permitted(self.add_code, self.alice).exists())
+        self.assertFalse(Ticket.objects.permitted(self.alice, self.add_code).exists())
 
     def test_carol_group_only_grant_is_not_erased_by_trustee_branch(self):
         self.assertFalse(
@@ -128,7 +128,7 @@ class TicketPermittedTest(TestCase):
         self.assertTrue(self.carol.has_perm(self.change_code, self.ticket_a2))
         self.assertFalse(self.carol.has_perm(self.change_code, self.ticket_b))
         self.assertEqual(
-            _pks(Ticket.objects.permitted(self.change_code, self.carol)),
+            _pks(Ticket.objects.permitted(self.carol, self.change_code)),
             {self.ticket_a1.pk, self.ticket_a2.pk},
         )
 
@@ -143,19 +143,19 @@ class TicketPermittedTest(TestCase):
             (self.bob, self.change_own),
         ):
             self.assertEqual(
-                _pks(Ticket.objects.permitted(perm, user)),
+                _pks(Ticket.objects.permitted(user, perm)),
                 self._direct_pks(perm, user),
                 (user.username, perm),
             )
 
     def test_permitted_is_lazy_paginated_and_one_query(self):
-        qs = Ticket.objects.permitted(self.change_code, self.alice)
+        qs = Ticket.objects.permitted(self.alice, self.change_code)
         self.assertIsInstance(qs, QuerySet)
         self.assertIsNone(qs._result_cache)
         with self.assertNumQueries(1):
             self.assertEqual(_pks(qs), {self.ticket_a1.pk, self.ticket_a2.pk})
         page = Ticket.objects.permitted(
-            self.change_code, self.alice,
+            self.alice, self.change_code,
         ).order_by('pk')[:1]
         self.assertIsNone(page._result_cache)
         with self.assertNumQueries(1):
@@ -168,10 +168,10 @@ class TicketPermittedTest(TestCase):
         self.assertTrue(trust_rows(Ticket, backend=TEST_BACKEND))
         self.assertFalse(self.alice.has_perm(self.change_code, self.ticket_a1))
         self.assertFalse(
-            Ticket.objects.permitted(self.change_code, self.alice).exists()
+            Ticket.objects.permitted(self.alice, self.change_code).exists()
         )
         self.assertEqual(
-            _pks(Ticket.objects.permitted(self.change_code, self.carol)),
+            _pks(Ticket.objects.permitted(self.carol, self.change_code)),
             {self.ticket_a1.pk, self.ticket_a2.pk},
         )
 
@@ -185,15 +185,15 @@ class TicketPermittedTest(TestCase):
         self.assertFalse(self.carol.has_perm(self.change_own, self.ticket_a1))
         self.assertTrue(self.carol.has_perm(self.change_own, self.ticket_a2))
         self.assertEqual(
-            _pks(Ticket.objects.permitted(self.change_own, self.alice)),
+            _pks(Ticket.objects.permitted(self.alice, self.change_own)),
             {self.ticket_a1.pk},
         )
         self.assertEqual(
-            _pks(Ticket.objects.permitted(self.change_own, self.carol)),
+            _pks(Ticket.objects.permitted(self.carol, self.change_own)),
             {self.ticket_a2.pk},
         )
         self.assertFalse(
-            Ticket.objects.permitted(self.change_own, self.bob).exists()
+            Ticket.objects.permitted(self.bob, self.change_own).exists()
         )
 
         ticket_dave = Ticket.objects.create(
@@ -203,17 +203,17 @@ class TicketPermittedTest(TestCase):
         self.assertFalse(self.dave.has_perm(self.change_code, ticket_dave))
         self.assertFalse(self.dave.has_perm(self.change_own, ticket_dave))
         self.assertFalse(
-            Ticket.objects.permitted(self.change_own, self.dave).exists()
+            Ticket.objects.permitted(self.dave, self.change_own).exists()
         )
 
         TrustUserPermission.objects.filter(entity=self.alice).delete()
         self._reload()
         self.assertFalse(self.alice.has_perm(self.change_own, self.ticket_a1))
         self.assertFalse(
-            Ticket.objects.permitted(self.change_own, self.alice).exists()
+            Ticket.objects.permitted(self.alice, self.change_own).exists()
         )
         self.assertEqual(
-            _pks(Ticket.objects.permitted(self.change_own, self.carol)),
+            _pks(Ticket.objects.permitted(self.carol, self.change_own)),
             {self.ticket_a2.pk},
         )
 
@@ -223,20 +223,20 @@ class TicketPermittedTest(TestCase):
         ).save()
         self._reload()
         self.assertEqual(
-            _pks(Ticket.objects.permitted(self.change_code, self.alice)),
+            _pks(Ticket.objects.permitted(self.alice, self.change_code)),
             {self.ticket_a1.pk, self.ticket_a2.pk},
         )
         self.assertEqual(
-            _pks(Ticket.objects.permitted(self.add_code, self.alice)),
+            _pks(Ticket.objects.permitted(self.alice, self.add_code)),
             {self.ticket_b.pk},
         )
         self.assertNotIn(
             self.ticket_b.pk,
-            _pks(Ticket.objects.permitted(self.change_code, self.alice)),
+            _pks(Ticket.objects.permitted(self.alice, self.change_code)),
         )
         self.assertNotIn(
             self.ticket_a1.pk,
-            _pks(Ticket.objects.permitted(self.add_code, self.alice)),
+            _pks(Ticket.objects.permitted(self.alice, self.add_code)),
         )
 
     def test_trust_row_filter_uses_stored_grants(self):
@@ -256,9 +256,9 @@ class TicketPermittedTest(TestCase):
         self.alice.save()
         self._reload()
         self.assertFalse(
-            Ticket.objects.permitted(self.change_code, self.alice).exists()
+            Ticket.objects.permitted(self.alice, self.change_code).exists()
         )
         self.assertFalse(self.alice.has_perm(self.change_code, self.ticket_a1))
         self.assertFalse(
-            Ticket.objects.permitted(self.change_code, AnonymousUser()).exists()
+            Ticket.objects.permitted(AnonymousUser(), self.change_code).exists()
         )

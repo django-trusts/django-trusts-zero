@@ -55,7 +55,7 @@ class ZeroSourceLayoutTests(SimpleTestCase):
                     # trusts.models is Core's public queryset module.
                     # Product model classes stay in trusts.zero.models.
                     allowed = stripped.startswith(
-                        'from trusts.models import AuthorizedQuerySet'
+                        'from trusts.models import PermittedQuerySet'
                     )
                     if not allowed:
                         offenders.append(
@@ -132,7 +132,7 @@ class ZeroPublishMetadataTests(SimpleTestCase):
         self.assertIn('readme = "README.md"', text)
         self.assertNotIn('readme = "DEV.md"', text)
         self.assertIn('license = "BSD-2-Clause"', text)
-        companion = 'e19f2fdb0b9bf281c72b3baedae9948d1b7c7bfc'
+        companion = 'c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9'
         stale_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
         stale_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
         stale_r5b = '91e1fb690e14a88626ff3c1c05b137da96c6b254'

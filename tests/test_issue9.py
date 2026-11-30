@@ -198,7 +198,7 @@ class AuthorizationThroughZeroBackendTests(TestCase):
         user = User.objects.get(pk=self.user.pk)
         child = Trust.objects.get(pk=self.child.pk)
         self.assertTrue(user.has_perm('trusts.change_trust', child))
-        permitted = list(Trust.objects.permitted('change', user))
+        permitted = list(Trust.objects.permitted(user, 'change'))
         self.assertIn(child, permitted)
 
     def test_fixed_query_counts_for_object_and_list(self):
@@ -207,4 +207,4 @@ class AuthorizationThroughZeroBackendTests(TestCase):
         with self.assertNumQueries(1):
             self.assertTrue(user.has_perm('trusts.change_trust', child))
         with self.assertNumQueries(1):
-            list(Trust.objects.permitted('change', user))
+            list(Trust.objects.permitted(user, 'change'))

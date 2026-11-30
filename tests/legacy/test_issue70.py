@@ -121,7 +121,7 @@ class TrustPermittedTest(TestCase):
         return {obj.pk for obj in Trust.objects.all() if user.has_perm(perm, obj)}
 
     def test_alice_tup_grants_sibling_children_on_trust_a_not_b(self):
-        qs = Trust.objects.permitted(self.change_code, self.alice)
+        qs = Trust.objects.permitted(self.alice, self.change_code)
         self.assertEqual(_pks(qs), {self.child_a1.pk, self.child_a2.pk})
         self.assertTrue(self.alice.has_perm(self.change_code, self.child_a1))
         self.assertTrue(self.alice.has_perm(self.change_code, self.child_a2))
@@ -131,11 +131,11 @@ class TrustPermittedTest(TestCase):
 
     def test_bob_without_tup_is_denied(self):
         self.assertFalse(self.bob.has_perm(self.change_code, self.child_a1))
-        self.assertFalse(Trust.objects.permitted(self.change_code, self.bob).exists())
+        self.assertFalse(Trust.objects.permitted(self.bob, self.change_code).exists())
 
     def test_wrong_permission_is_denied(self):
         self.assertFalse(self.alice.has_perm(self.add_code, self.child_a1))
-        self.assertFalse(Trust.objects.permitted(self.add_code, self.alice).exists())
+        self.assertFalse(Trust.objects.permitted(self.alice, self.add_code).exists())
 
     def test_carol_group_only_grant_is_not_erased_by_trustee_branch(self):
         self.assertFalse(
@@ -145,7 +145,7 @@ class TrustPermittedTest(TestCase):
         self.assertTrue(self.carol.has_perm(self.change_code, self.child_a2))
         self.assertFalse(self.carol.has_perm(self.change_code, self.child_b))
         self.assertEqual(
-            _pks(Trust.objects.permitted(self.change_code, self.carol)),
+            _pks(Trust.objects.permitted(self.carol, self.change_code)),
             {self.child_a1.pk, self.child_a2.pk},
         )
 
@@ -160,19 +160,19 @@ class TrustPermittedTest(TestCase):
             (self.bob, self.change_own),
         ):
             self.assertEqual(
-                _pks(Trust.objects.permitted(perm, user)),
+                _pks(Trust.objects.permitted(user, perm)),
                 self._direct_pks(perm, user),
                 (user.username, perm),
             )
 
     def test_permitted_is_lazy_paginated_and_one_query(self):
-        qs = Trust.objects.permitted(self.change_code, self.alice)
+        qs = Trust.objects.permitted(self.alice, self.change_code)
         self.assertIsInstance(qs, QuerySet)
         self.assertIsNone(qs._result_cache)
         with self.assertNumQueries(1):
             self.assertEqual(_pks(qs), {self.child_a1.pk, self.child_a2.pk})
         page = Trust.objects.permitted(
-            self.change_code, self.alice,
+            self.alice, self.change_code,
         ).order_by('pk')[:1]
         self.assertIsNone(page._result_cache)
         with self.assertNumQueries(1):
@@ -185,10 +185,10 @@ class TrustPermittedTest(TestCase):
         self.assertTrue(trust_rows(Trust, backend=ZERO_BACKEND))
         self.assertFalse(self.alice.has_perm(self.change_code, self.child_a1))
         self.assertFalse(
-            Trust.objects.permitted(self.change_code, self.alice).exists()
+            Trust.objects.permitted(self.alice, self.change_code).exists()
         )
         self.assertEqual(
-            _pks(Trust.objects.permitted(self.change_code, self.carol)),
+            _pks(Trust.objects.permitted(self.carol, self.change_code)),
             {self.child_a1.pk, self.child_a2.pk},
         )
 
@@ -198,15 +198,15 @@ class TrustPermittedTest(TestCase):
         self.assertFalse(self.carol.has_perm(self.change_own, self.child_a1))
         self.assertTrue(self.carol.has_perm(self.change_own, self.child_a2))
         self.assertEqual(
-            _pks(Trust.objects.permitted(self.change_own, self.alice)),
+            _pks(Trust.objects.permitted(self.alice, self.change_own)),
             {self.child_a1.pk},
         )
         self.assertEqual(
-            _pks(Trust.objects.permitted(self.change_own, self.carol)),
+            _pks(Trust.objects.permitted(self.carol, self.change_own)),
             {self.child_a2.pk},
         )
         self.assertFalse(
-            Trust.objects.permitted(self.change_own, self.bob).exists()
+            Trust.objects.permitted(self.bob, self.change_own).exists()
         )
 
         child_dave = Trust(
@@ -216,17 +216,17 @@ class TrustPermittedTest(TestCase):
         self.assertFalse(self.dave.has_perm(self.change_code, child_dave))
         self.assertFalse(self.dave.has_perm(self.change_own, child_dave))
         self.assertFalse(
-            Trust.objects.permitted(self.change_own, self.dave).exists()
+            Trust.objects.permitted(self.dave, self.change_own).exists()
         )
 
         TrustUserPermission.objects.filter(entity=self.alice).delete()
         self._reload()
         self.assertFalse(self.alice.has_perm(self.change_own, self.child_a1))
         self.assertFalse(
-            Trust.objects.permitted(self.change_own, self.alice).exists()
+            Trust.objects.permitted(self.alice, self.change_own).exists()
         )
         self.assertEqual(
-            _pks(Trust.objects.permitted(self.change_own, self.carol)),
+            _pks(Trust.objects.permitted(self.carol, self.change_own)),
             {self.child_a2.pk},
         )
 
@@ -236,20 +236,20 @@ class TrustPermittedTest(TestCase):
         ).save()
         self._reload()
         self.assertEqual(
-            _pks(Trust.objects.permitted(self.change_code, self.alice)),
+            _pks(Trust.objects.permitted(self.alice, self.change_code)),
             {self.child_a1.pk, self.child_a2.pk},
         )
         self.assertEqual(
-            _pks(Trust.objects.permitted(self.add_code, self.alice)),
+            _pks(Trust.objects.permitted(self.alice, self.add_code)),
             {self.child_b.pk},
         )
         self.assertNotIn(
             self.child_b.pk,
-            _pks(Trust.objects.permitted(self.change_code, self.alice)),
+            _pks(Trust.objects.permitted(self.alice, self.change_code)),
         )
         self.assertNotIn(
             self.child_a1.pk,
-            _pks(Trust.objects.permitted(self.add_code, self.alice)),
+            _pks(Trust.objects.permitted(self.alice, self.add_code)),
         )
 
     def test_create_under_trust_filters_parent_rows(self):
@@ -267,9 +267,9 @@ class TrustPermittedTest(TestCase):
         self.alice.save()
         self._reload()
         self.assertFalse(
-            Trust.objects.permitted(self.change_code, self.alice).exists()
+            Trust.objects.permitted(self.alice, self.change_code).exists()
         )
         self.assertFalse(self.alice.has_perm(self.change_code, self.child_a1))
         self.assertFalse(
-            Trust.objects.permitted(self.change_code, AnonymousUser()).exists()
+            Trust.objects.permitted(AnonymousUser(), self.change_code).exists()
         )

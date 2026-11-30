@@ -8,7 +8,7 @@ model classes.
 from django.db import models
 from django.db.models import Exists, OuterRef, Q
 
-from trusts.models import AuthorizedQuerySet, PermittedQuerySetMixin
+from trusts.models import PermittedQuerySet, PermittedQuerySetMixin
 from trusts.utils import parse_perm_code
 from trusts.zero import (
     ROOT_PK,
@@ -40,12 +40,12 @@ def django_permission_filter(qs, perm, user):
     if permission is None:
         return qs.none()
     return PermittedQuerySetMixin.permitted(
-        qs, permission, user, conditions=((code,) if code else ()),
+        qs, user, permission, conditions=((code,) if code else ()),
     )
 
 
-class ContentQuerySet(AuthorizedQuerySet):
-    def permitted(self, perm, user):
+class ContentQuerySet(PermittedQuerySet):
+    def permitted(self, user, perm):
         """Content the user may access via trustee or group local/global grants.
 
         SQL-filtered (paginate the returned QuerySet). Empty for inactive
