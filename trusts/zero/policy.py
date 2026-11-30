@@ -16,40 +16,26 @@ from trusts.utils import parse_perm_code
 from trusts.zero import get_permission_model
 
 
-def _condition_suffix(perm):
-    """``:code`` on a permission string, or ``''``.
-
-    Dotted codes go through ``parse_perm_code``. A bare codename keeps
-    the text after the first colon.
-    """
-    if not isinstance(perm, str):
-        return ''
-    head, sep, tail = perm.partition(':')
-    if not sep:
-        return ''
-    if '.' not in head:
-        return tail
-    return parse_perm_code(perm)[2]
-
-
 def reject_queryable_condition(perm, api_name):
     if _condition_suffix(perm):
         raise PermissionConditionError(
             '%s does not support permission conditions (%r). '
-            'Create-under-trust filters Trust rows, not the content '
-            'model the condition is registered on. Use the unconditioned '
+            'Trust-row filtering filters Trust rows by stored grants, not '
+            'content rows. Use the unconditioned '
             'permission for this queryset, or ContentQuerySet.permitted '
             'for V1 declarative conditions on content rows.' % (api_name, perm)
         )
 
 
-def resolve_content_permission(model, perm):
+def resolve_content_permission(model, perm, using=None):
     """Resolve ``perm`` on the configured permission model.
 
     Accepts a permission instance, a codename (``read_category``), a bare
     action (``read`` → ``read_<model>``), or a dotted code
     (``app.read_category``). A dotted code keeps its codename exactly as
-    written; only undotted input expands a bare action.
+    written; only undotted input expands a bare action. A dotted app
+    that is not ``model``'s app does not exist for this model: the
+    lookup is not retargeted at ``(requested_app, model_name)``.
 
     Queryset list APIs must reject or compile ``:condition`` suffixes
     before using this helper to resolve the grant. This helper may still
@@ -64,13 +50,20 @@ def resolve_content_permission(model, perm):
     model_name = model._meta.model_name
     perm = str(perm)
     if '.' in perm:
-        app_label, perm, _cond = parse_perm_code(perm)
+        parsed_app, perm, _cond = parse_perm_code(perm)
+        if parsed_app.lower() != app_label.lower():
+            raise Permission.DoesNotExist(
+                '%s matching query does not exist.' % Permission._meta.object_name
+            )
     else:
         perm = perm.partition(':')[0]
         if '_' not in perm:
             perm = '%s_%s' % (perm, model_name)
 
-    return Permission.objects.get(
+    rows = Permission.objects
+    if using:
+        rows = rows.using(using)
+    return rows.get(
         codename=perm,
         content_type__app_label=app_label.lower(),
         content_type__model=model_name,
@@ -86,7 +79,11 @@ def get_group_global_ceiling(group):
     membership (the same conventions as ``auth.Group``).
     """
     Permission = get_permission_model()
-    return Permission.objects.filter(
+    rows = Permission.objects
+    db = getattr(getattr(group, '_state', None), 'db', None)
+    if db:
+        rows = rows.using(db)
+    return rows.filter(
         Q(group=group) | Q(roles__groups=group)
     ).distinct()
 
@@ -95,3 +92,19 @@ def permission_in_global_ceiling(group, permission):
     if group is None or permission is None:
         return False
     return get_group_global_ceiling(group).filter(pk=permission.pk).exists()
+
+
+def _condition_suffix(perm):
+    """``:code`` on a permission string, or ``''``.
+
+    Dotted codes go through ``parse_perm_code``. A bare codename keeps
+    the text after the first colon.
+    """
+    if not isinstance(perm, str):
+        return ''
+    head, sep, tail = perm.partition(':')
+    if not sep:
+        return ''
+    if '.' not in head:
+        return tail
+    return parse_perm_code(perm)[2]

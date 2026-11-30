@@ -333,7 +333,6 @@ from trusts.zero.registration import (
 from trusts.zero.query import (
     ContentQuerySet, ContentManager, TrustManager,
     django_permission_filter,
-    filter_scope_rows,
 )
 from trusts.zero.policy import (
     get_group_global_ceiling,
@@ -353,9 +352,9 @@ Meta options on this cut; register V1 names with
 ``registry.add_named_filter(..., predicate=...)``.
 
 `has_trust_row_perm` uses `Trust.objects.filter_by_user_content_perm`,
-which calls Zero's ``filter_scope_rows`` codec around public Core
-``filter_by_permitted_content``. There is no deleted ``trust_grant_q``
-fallback.
+which filters Trust rows directly over Zero's stored trustee and
+TrustGroup grants. It does not call core scope machinery. There is no
+deleted ``trust_grant_q`` fallback.
 
 ## Write conveniences (direct ORM)
 
@@ -382,7 +381,7 @@ accountants.user_set.add(user)
 accountants.permissions.add(perm)  # global ceiling
 ```
 
-Create-under-Trust: `Trust.objects.filter_by_user_content_perm(user, Category, 'add')` must resolve `add_category`, not `add_trust`. A trustee grant of `add_trust` alone is insufficient.
+Trust-row filtering: `Trust.objects.filter_by_user_content_perm(user, Trust, 'change')` resolves `change_trust` and returns the Trust rows the user holds that grant on — a trustee grant on the row, or a TrustGroup local grant on the row that is also in the group's global ceiling. Settlor identity alone is not a grant. Any content model other than Trust returns an empty queryset. A permission for another model, a dotted app that is not Trust's, an unsaved permission, or an unknown codename also returns an empty queryset. The SQL pins the codename to Trust's own `(app_label, model)`, on the queryset's database, when it is evaluated. A dotted label does not replace that app.
 
 | Removed | Replacement |
 | --- | --- |
@@ -484,10 +483,10 @@ Then:
 - [ ] Confirm uninstalling core makes `trusts.zero.backends` unusable.
 - [ ] Replace `Content.grant`/`revoke`, `Trust.associate_group`/`grant_group_permission`/`revoke_group_permission`/`set_group_permissions`, and `TrustGroup.grant_permission`/`revoke_permission`/`set_permissions` with the ORM snippets above. Do not restore those methods.
 - [ ] Keep ceiling writes on `TrustGroupPermission` (`.full_clean()` / `save` / `bulk_create`); do not bypass `local_grant_outside_ceiling`.
-- [ ] `filter_by_user_content_perm(user, ContentModel, 'add')` must keep authorizing the **content** permission (e.g. `add_category`), not `add_trust`.
+- [ ] `filter_by_user_content_perm(user, Trust, 'change')` must keep returning the Trust rows the user holds `change_trust` on; any other content model returns an empty queryset.
 - [ ] Confirm first-party donation remains zero-SQL. A registration after the catalog is built raises `TrustsConfigurationError`.
 - [ ] Confirm that raise happens before the builder is invoked.
-- [ ] Search application-facing Zero paths for `register_relationship(`, `permission_in(`, `register_permission_condition(`, `handle`, `.registry` used for donation idempotency, and Core pin `e9fd4cd4f77624f3d5351b505808c1d6fa8bcbc4`. Literal Python `in` stays unsupported. Classify genuine Core-internal test fixtures separately.
+- [ ] Search application-facing Zero paths for `register_relationship(`, `permission_in(`, `register_permission_condition(`, `handle`, `.registry` used for donation idempotency, and Core pin `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`. Literal Python `in` stays unsupported. Classify genuine Core-internal test fixtures separately.
 - [ ] Do not apply a new Trusts schema or data migration; none was added.
 - [ ] Confirm Zero package version is `1.1.0b1` and the django-trusts floor is `>=1.1.0b1,<2`.
 

@@ -45,8 +45,7 @@ class ZeroDocumentationSurfaceTest(SimpleTestCase):
             "trusts.zero.apps.ZeroConfig",
             "trusts.zero.backends.TrustModelBackend",
             "from trusts.zero.models import",
-            "filter_scope_rows",
-            "filter_by_permitted_content",
+            "granted",
             "register_zero_content",
             "register_zero_content(registry, Receipt)",
             "trusts.zero.urls",
@@ -142,7 +141,8 @@ class ZeroMigratesRouteTest(SimpleTestCase):
         self.assertNotIn("Leave Zero package version at `0.12.0.dev0`", text)
         self.assertNotIn("0.12.0.dev0", text)
         self.assertNotIn("1.0.0rc1", text)
-        self.assertIn("filter_by_permitted_content", text)
+        self.assertIn("does not call core scope machinery", text)
+        self.assertNotIn("filter_scope_rows", text)
         self.assertNotIn("filter_authorized_scopes", text)
         self.assertNotIn("from trusts.core import PlanQueryCompiler", text)
         self.assertNotIn("from trusts.conditions import PermissionConditionNotQueryable", text)
