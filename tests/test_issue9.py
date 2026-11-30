@@ -206,5 +206,5 @@ class AuthorizationThroughZeroBackendTests(TestCase):
         child = Trust.objects.get(pk=self.child.pk)
         with self.assertNumQueries(1):
             self.assertTrue(user.has_perm('trusts.change_trust', child))
-        with self.assertNumQueries(2):
+        with self.assertNumQueries(1):
             list(Trust.objects.permitted('change', user))

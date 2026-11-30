@@ -16,22 +16,6 @@ from trusts.utils import parse_perm_code
 from trusts.zero import get_permission_model
 
 
-def _condition_suffix(perm):
-    """``:code`` on a permission string, or ``''``.
-
-    Dotted codes go through ``parse_perm_code``. A bare codename keeps
-    the text after the first colon.
-    """
-    if not isinstance(perm, str):
-        return ''
-    head, sep, tail = perm.partition(':')
-    if not sep:
-        return ''
-    if '.' not in head:
-        return tail
-    return parse_perm_code(perm)[2]
-
-
 def reject_queryable_condition(perm, api_name):
     if _condition_suffix(perm):
         raise PermissionConditionError(
@@ -43,7 +27,7 @@ def reject_queryable_condition(perm, api_name):
         )
 
 
-def resolve_content_permission(model, perm):
+def resolve_content_permission(model, perm, using=None):
     """Resolve ``perm`` on the configured permission model.
 
     Accepts a permission instance, a codename (``read_category``), a bare
@@ -70,7 +54,10 @@ def resolve_content_permission(model, perm):
         if '_' not in perm:
             perm = '%s_%s' % (perm, model_name)
 
-    return Permission.objects.get(
+    rows = Permission.objects
+    if using:
+        rows = rows.using(using)
+    return rows.get(
         codename=perm,
         content_type__app_label=app_label.lower(),
         content_type__model=model_name,
@@ -86,7 +73,11 @@ def get_group_global_ceiling(group):
     membership (the same conventions as ``auth.Group``).
     """
     Permission = get_permission_model()
-    return Permission.objects.filter(
+    rows = Permission.objects
+    db = getattr(getattr(group, '_state', None), 'db', None)
+    if db:
+        rows = rows.using(db)
+    return rows.filter(
         Q(group=group) | Q(roles__groups=group)
     ).distinct()
 
@@ -95,3 +86,19 @@ def permission_in_global_ceiling(group, permission):
     if group is None or permission is None:
         return False
     return get_group_global_ceiling(group).filter(pk=permission.pk).exists()
+
+
+def _condition_suffix(perm):
+    """``:code`` on a permission string, or ``''``.
+
+    Dotted codes go through ``parse_perm_code``. A bare codename keeps
+    the text after the first colon.
+    """
+    if not isinstance(perm, str):
+        return ''
+    head, sep, tail = perm.partition(':')
+    if not sep:
+        return ''
+    if '.' not in head:
+        return tail
+    return parse_perm_code(perm)[2]

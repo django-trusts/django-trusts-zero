@@ -23,34 +23,6 @@ from django.db import transaction
 from trusts.zero import get_entity_model, get_group_model
 
 
-def _trusts_model(name):
-    return django_apps.get_model('trusts', name)
-
-
-def _trust_model():
-    return _trusts_model('Trust')
-
-
-def _tup_model():
-    return _trusts_model('TrustUserPermission')
-
-
-def _zero_trust_group():
-    return _trusts_model('TrustGroup')
-
-
-def _tgp_model():
-    return _trusts_model('TrustGroupPermission')
-
-
-def _permission_for_content(content, perm):
-    if perm is None:
-        return None
-    if isinstance(perm, str):
-        return type(content).objects.get_permission(perm)
-    return perm
-
-
 class AuthorizationDenied(PermissionDenied):
     """Raised when a mutation is refused. Callers must not write after this."""
 
@@ -90,7 +62,9 @@ def has_trust_row_perm(user, trust, perm):
     if not (user is not None and user.is_authenticated and not user.is_anonymous and user.is_active) or trust is None:
         return False
     Trust = _trust_model()
-    return Trust.objects.filter_by_user_content_perm(
+    db = getattr(getattr(trust, '_state', None), 'db', None)
+    manager = Trust.objects.db_manager(db) if db else Trust.objects
+    return manager.filter_by_user_content_perm(
         user, Trust, perm, exclude_root=False,
     ).filter(pk=trust.pk).exists()
 
@@ -137,11 +111,6 @@ def can_manage_group_membership(user, group, via_content=None):
     )
 
 
-def _require(condition, message):
-    if not condition:
-        raise AuthorizationDenied(message)
-
-
 def resolve_entity_id(model, pk, queryset=None):
     """Resolve a submitted primary key against an authorized queryset."""
     qs = queryset if queryset is not None else model._default_manager.all()
@@ -183,20 +152,6 @@ def revoke_trustee(actor, content, user, perm=None):
         qs = qs.filter(permission=permission)
     qs.delete()
     return user
-
-
-def _resolve_group(group, queryset=None):
-    Group = get_group_model()
-    if isinstance(group, Group):
-        return group
-    return resolve_entity_id(Group, group, queryset=queryset)
-
-
-def _resolve_content_perm(content, perm):
-    if perm is None:
-        return None
-    Permission = type(content).objects.get_permission(perm) if isinstance(perm, str) else perm
-    return Permission
 
 
 def associate_group_with_trust(actor, content, group, permissions=None):
@@ -277,35 +232,6 @@ def set_trust_group_permissions(actor, content, group, permissions):
     return group
 
 
-def _grant_local_group_permission(trust, group, permission):
-    """Create a local grant; roll back a new association if it fails."""
-    with transaction.atomic():
-        tg, created = _zero_trust_group().objects.get_or_create(
-            trust=trust, group=group,
-        )
-        _tgp_model().objects.get_or_create(
-            trustgroup=tg, permission=permission,
-        )
-        return tg
-
-
-def _set_local_group_permissions(trust, group, permissions):
-    """Replace local grants; roll back a new association if any grant fails."""
-    permissions = list(permissions)
-    with transaction.atomic():
-        tg, created = _zero_trust_group().objects.get_or_create(
-            trust=trust, group=group,
-        )
-        _tgp_model().objects.filter(trustgroup=tg).exclude(
-            permission__in=permissions,
-        ).delete()
-        for permission in permissions:
-            _tgp_model().objects.get_or_create(
-                trustgroup=tg, permission=permission,
-            )
-        return tg
-
-
 def refuse_group_permission_write():
     """Group.permissions is the global ceiling; never treat it as project-local."""
     raise AuthorizationDenied(
@@ -368,8 +294,85 @@ def create_team(actor, trust, name, via_content=None):
     return group
 
 
-# Imported by views; keep unused-import checkers from dropping the TUP symbol
-# if a caller introspects this module for mutation targets.
+def _trusts_model(name):
+    return django_apps.get_model('trusts', name)
+
+
+def _trust_model():
+    return _trusts_model('Trust')
+
+
+def _tup_model():
+    return _trusts_model('TrustUserPermission')
+
+
+def _zero_trust_group():
+    return _trusts_model('TrustGroup')
+
+
+def _tgp_model():
+    return _trusts_model('TrustGroupPermission')
+
+
+def _permission_for_content(content, perm):
+    if perm is None:
+        return None
+    if isinstance(perm, str):
+        db = getattr(getattr(content, '_state', None), 'db', None)
+        manager = type(content).objects
+        if db:
+            manager = manager.db_manager(db)
+        return manager.get_permission(perm)
+    return perm
+
+
+def _require(condition, message):
+    if not condition:
+        raise AuthorizationDenied(message)
+
+
+def _resolve_group(group, queryset=None):
+    Group = get_group_model()
+    if isinstance(group, Group):
+        return group
+    return resolve_entity_id(Group, group, queryset=queryset)
+
+
+def _resolve_content_perm(content, perm):
+    return _permission_for_content(content, perm)
+
+
+def _grant_local_group_permission(trust, group, permission):
+    """Create a local grant; roll back a new association if it fails."""
+    with transaction.atomic():
+        tg, created = _zero_trust_group().objects.get_or_create(
+            trust=trust, group=group,
+        )
+        _tgp_model().objects.get_or_create(
+            trustgroup=tg, permission=permission,
+        )
+        return tg
+
+
+def _set_local_group_permissions(trust, group, permissions):
+    """Replace local grants; roll back a new association if any grant fails."""
+    permissions = list(permissions)
+    with transaction.atomic():
+        tg, created = _zero_trust_group().objects.get_or_create(
+            trust=trust, group=group,
+        )
+        _tgp_model().objects.filter(trustgroup=tg).exclude(
+            permission__in=permissions,
+        ).delete()
+        for permission in permissions:
+            _tgp_model().objects.get_or_create(
+                trustgroup=tg, permission=permission,
+            )
+        return tg
+
+
+# Imported by views; keep the mutation targets listed for callers that
+# introspect this module.
 __all__ = [
     'AuthorizationDenied',
     'add_group_member',

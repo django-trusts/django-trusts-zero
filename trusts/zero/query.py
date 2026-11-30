@@ -5,11 +5,11 @@ so ``models.py`` stays declarative. Manager *attachment* remains on the
 model classes.
 """
 
-from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.db.models import Exists, OuterRef, Q
 
 from trusts.models import AuthorizedQuerySet, PermittedQuerySetMixin
+from trusts.utils import parse_perm_code
 from trusts.zero import (
     ROOT_PK,
     get_permission_model,
@@ -26,19 +26,18 @@ from trusts.zero.policy import (
 def django_permission_filter(qs, perm, user):
     """Zero Django-permission codec over ``PermittedQuerySetMixin.permitted``.
 
-    The permission string is resolved on ``qs.model``. A ``:code`` suffix
-    is the ``conditions`` tuple. Listed backends resolve that name and
-    fail closed.
+    A string becomes ``app_label.codename`` with no database read. A
+    saved permission instance is passed through. A ``:code`` suffix is
+    the ``conditions`` tuple. Listed backends compile that name in SQL
+    on ``qs``'s database and fail closed.
     """
     if not (user is not None and user.is_authenticated and not user.is_anonymous and user.is_active):
         return qs.none()
     if not supported_entity_contract() or not supported_permission_contract():
         return qs.none()
     code = _condition_suffix(perm)
-    Permission = get_permission_model()
-    try:
-        permission = resolve_content_permission(qs.model, perm)
-    except Permission.DoesNotExist:
+    permission = _list_permission(qs.model, perm)
+    if permission is None:
         return qs.none()
     return PermittedQuerySetMixin.permitted(
         qs, permission, user, conditions=((code,) if code else ()),
@@ -68,10 +67,93 @@ class ContentQuerySet(AuthorizedQuerySet):
 
 class ContentManager(models.Manager.from_queryset(ContentQuerySet)):
     def get_permission(self, perm):
+        if self.db:
+            return resolve_content_permission(self.model, perm, using=self.db)
         return resolve_content_permission(self.model, perm)
 
 
-class TrustManager(ContentManager):
+class TrustQuerySet(ContentQuerySet):
+    def filter_by_user_content_perm(self, user, content, perm_name, exclude_root=True, **kwargs):
+        """Return Trust rows ``user`` holds ``perm_name`` on for Trust content.
+
+        Row-administration semantics, restored from the historical direct
+        ORM implementation (and adapted to the modern schema):
+
+        - A Trust is included when ``user`` has the permission resolved
+          for Trust content via a trustee grant **on that Trust row**, or
+          via the TrustGroup local/global intersection on that row:
+          a local ``TrustGroupPermission`` for the permission, group
+          membership, and the permission in the group's global ceiling
+          (``Group.permissions`` or a role's permissions). Role-derived
+          permissions are the global ceiling, not a local assignment.
+        - Only Trust content is answered. Any other content model
+          returns an empty queryset: creating content under a Trust is
+          not a question this method answers.
+        - Parent-trust relations (``trust__trustees`` / ``trust__groups``)
+          are not queried; the grant must be stored on the row itself.
+        - Settlor identity is not a grant. Use ``has_perm(..., :own)``
+          for settlor-only operations (not this queryset).
+        - Inactive / anonymous principals yield an empty queryset.
+        - ``exclude_root=True`` drops ``TRUSTS_ROOT_PK``.
+        - ``filter_by_user_perm`` is unchanged (membership/trustee, no
+          permission name).
+        - Permission identity is part of the SQL, evaluated on this
+          queryset's database. A codename or ``app_label.codename``
+          matches that codename on Trust's content type. A permission
+          instance matches its primary key plus that same content type
+          and its codename. Another model's permission, an unsaved
+          instance, and an unknown codename yield an empty queryset and
+          do not raise. Changing the permission row after this queryset
+          is built is visible at evaluation.
+        - A ``:condition`` suffix raises ``PermissionConditionError``.
+          This API filters Trust rows by stored grants, so it does not
+          compile V1 conditions (unlike ``ContentQuerySet.permitted``).
+        """
+        if 'group__user' in kwargs:
+            raise TypeError('"%s" are invalid keyword arguments' % 'group__user')
+        reject_queryable_condition(
+            perm_name, 'Trust.objects.filter_by_user_content_perm'
+        )
+        if not (user is not None and user.is_authenticated and not user.is_anonymous and user.is_active):
+            return self.none()
+        if not supported_entity_contract() or not supported_permission_contract():
+            return self.none()
+        if not isinstance(content, type):
+            content = content.__class__
+        content = getattr(content._meta, 'concrete_model', content)
+        if content is not self.model._meta.concrete_model:
+            return self.none()
+        identity = _permission_identity(content, perm_name)
+        if identity is None:
+            return self.none()
+        db = self.db
+        user_pk = user.pk
+        trustee_model = self.model._meta.get_field('trustees').related_model
+        trust_group_model = self.model._meta.get_field('trustgroups').related_model
+        trustee_grant = Exists(
+            trustee_model.objects.using(db).filter(
+                trust=OuterRef('pk'),
+                entity_id=user_pk,
+                **_permission_lookups('permission', identity),
+            )
+        )
+        group_grant = Exists(
+            trust_group_model.objects.using(db).filter(
+                trust=OuterRef('pk'),
+                group__user__id=user_pk,
+                **_permission_lookups('trustgrouppermissions__permission', identity),
+            ).filter(
+                Q(**_permission_lookups('group__permissions', identity))
+                | Q(**_permission_lookups('group__roles__permissions', identity))
+            )
+        )
+        qs = self.filter(trustee_grant | group_grant, **kwargs)
+        if exclude_root and ROOT_PK is not None:
+            qs = qs.exclude(pk=ROOT_PK)
+        return qs.distinct()
+
+
+class TrustManager(ContentManager.from_queryset(TrustQuerySet)):
     def get_or_create_settlor_default(self, settlor, defaults={}, **kwargs):
         if 'trust' in kwargs:
             raise TypeError('"%s" are invalid keyword arguments' % 'trust')
@@ -100,101 +182,68 @@ class TrustManager(ContentManager):
 
         return self.filter(Q(groups__user=user) | Q(trustees__entity=user), **kwargs)
 
-    def filter_by_user_content_perm(self, user, content, perm_name, exclude_root=True, **kwargs):
-        """Return Trust rows ``user`` holds ``perm_name`` on for Trust content.
 
-        Row-administration semantics, restored from the historical direct
-        ORM implementation (and adapted to the modern schema):
+def _permission_identity(model, perm_name):
+    """Codename and content-type identity for ``perm_name``. No query.
 
-        - A Trust is included when ``user`` has the permission resolved
-          for Trust content via a trustee grant **on that Trust row**, or
-          via the TrustGroup local/global intersection on that row:
-          a local ``TrustGroupPermission`` for the permission, group
-          membership, and the permission in the group's global ceiling
-          (``Group.permissions`` or a role's permissions). Role-derived
-          permissions are the global ceiling, not a local assignment.
-        - Only Trust content is answered. Any other content model
-          returns an empty queryset: creating content under a Trust is
-          not a question this method answers.
-        - Parent-trust relations (``trust__trustees`` / ``trust__groups``)
-          are not queried; the grant must be stored on the row itself.
-        - Settlor identity is not a grant. Use ``has_perm(..., :own)``
-          for settlor-only operations (not this queryset).
-        - Inactive / anonymous principals yield an empty queryset.
-        - ``exclude_root=True`` drops ``TRUSTS_ROOT_PK``.
-        - ``filter_by_user_perm`` is unchanged (membership/trustee, no
-          permission name).
-        - The permission must be a saved row for Trust's content type,
-          whether it is passed as an instance, a codename, or
-          ``app_label.codename``. Another model's permission, an unsaved
-          instance, and an unknown codename yield an empty queryset and
-          do not raise. The trustee branch and the group/role branch
-          both use that resolved row.
-        - A ``:condition`` suffix raises ``PermissionConditionError``.
-          This API filters Trust rows by stored grants, so it does not
-          compile V1 conditions (unlike ``ContentQuerySet.permitted``).
-        """
-        if 'group__user' in kwargs:
-            raise TypeError('"%s" are invalid keyword arguments' % 'group__user')
-        reject_queryable_condition(
-            perm_name, 'Trust.objects.filter_by_user_content_perm'
-        )
-        if not (user is not None and user.is_authenticated and not user.is_anonymous and user.is_active):
-            return self.none()
-        if not supported_entity_contract() or not supported_permission_contract():
-            return self.none()
-        if not isinstance(content, type):
-            content = content.__class__
-        content = getattr(content._meta, 'concrete_model', content)
-        if content is not self.model._meta.concrete_model:
-            return self.none()
-        permission = _saved_model_permission(content, perm_name)
-        if permission is None:
-            return self.none()
-        trustee_model = self.model._meta.get_field('trustees').related_model
-        trust_group_model = self.model._meta.get_field('trustgroups').related_model
-        trustee_grant = Exists(
-            trustee_model.objects.filter(
-                trust=OuterRef('pk'), entity=user, permission=permission,
-            )
-        )
-        group_grant = Exists(
-            trust_group_model.objects.filter(
-                trust=OuterRef('pk'),
-                group__user=user,
-                trustgrouppermissions__permission=permission,
-            ).filter(
-                Q(group__permissions=permission)
-                | Q(group__roles__permissions=permission)
-            )
-        )
-        qs = self.filter(trustee_grant | group_grant, **kwargs)
-        if exclude_root and ROOT_PK is not None:
-            qs = qs.exclude(pk=ROOT_PK)
-        return qs.distinct()
-
-
-def _saved_model_permission(model, perm_name):
-    """Saved permission for ``model``'s content type, or None.
-
-    ``resolve_content_permission`` returns a ``Permission`` instance
-    unchanged. Comparing that primary key alone would treat another
-    model's permission as a Trust grant. Missing codenames, wrong app
-    labels, unsaved instances, and any row whose content type is not
-    ``model`` are an empty result. Named conditions are rejected by the
-    caller before this runs.
+    Returns ``(kind, pk, codename, app_label, model_name)``. ``kind`` is
+    ``'pk'`` for a saved permission instance and ``'code'`` for a string.
+    ``None`` is an unsaved instance, which cannot match a grant.
     """
     Permission = get_permission_model()
-    try:
-        permission = resolve_content_permission(model, perm_name)
-    except Permission.DoesNotExist:
+    app_label = model._meta.app_label
+    model_name = model._meta.model_name
+    if isinstance(perm_name, Permission):
+        pk = perm_name.pk
+        codename = getattr(perm_name, 'codename', None)
+        if (
+            not pk or not isinstance(codename, str) or not codename
+            or ':' in codename
+        ):
+            return None
+        return ('pk', pk, codename, app_label, model_name)
+    text = '' if perm_name is None else str(perm_name)
+    if '.' in text:
+        parsed_app, codename, _cond = parse_perm_code(text)
+        app_label = parsed_app.lower()
+    else:
+        codename = text.partition(':')[0]
+        if '_' not in codename:
+            codename = '%s_%s' % (codename, model_name)
+    return ('code', None, codename, app_label, model_name)
+
+
+def _permission_lookups(path, identity):
+    """Lookups that pin one permission relation to ``identity``.
+
+    All keys belong in a single ``filter()`` or ``Q`` so a many-to-many
+    hop stays one join. ``app_label`` and ``model`` are Trust's content
+    type for this API, not a previously loaded ``ContentType`` row.
+    """
+    kind, pk, codename, app_label, model_name = identity
+    lookups = {
+        '%s__codename' % path: codename,
+        '%s__content_type__app_label' % path: app_label,
+        '%s__content_type__model' % path: model_name,
+    }
+    if kind == 'pk':
+        lookups['%s__pk' % path] = pk
+    return lookups
+
+
+def _list_permission(model, perm):
+    """Permission token for ``ContentQuerySet.permitted``. No query.
+
+    A saved instance is returned as itself. A string becomes
+    ``app_label.codename`` so core compiles the codename in SQL on the
+    queryset's database. An unsaved instance is ``None``.
+    """
+    identity = _permission_identity(model, perm)
+    if identity is None:
         return None
-    pk = getattr(permission, 'pk', None)
-    if not pk:
+    kind, _pk, codename, app_label, _model_name = identity
+    if kind == 'pk':
+        return perm
+    if not app_label or not codename:
         return None
-    content_type = ContentType.objects.get_for_model(
-        model, for_concrete_model=True,
-    )
-    return Permission.objects.filter(
-        pk=pk, content_type=content_type,
-    ).first()
+    return '%s.%s' % (app_label, codename)

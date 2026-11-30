@@ -101,8 +101,8 @@ class ModelsDeclarativeOnlyTests(SimpleTestCase):
         self.assertIsNot(
             inspect.getmodule(models_mod.TrustManager), models_mod,
         )
-        from trusts.zero.query import TrustManager
-        src = inspect.getsource(TrustManager.filter_by_user_content_perm)
+        from trusts.zero.query import TrustQuerySet
+        src = inspect.getsource(TrustQuerySet.filter_by_user_content_perm)
         self.assertNotIn('filter_by_permitted_content', src)
         self.assertNotIn('filter_authorized_scopes', src)
         self.assertNotIn('filter_scope_rows', src)

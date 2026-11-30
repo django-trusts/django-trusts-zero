@@ -373,7 +373,7 @@ accountants.user_set.add(user)
 accountants.permissions.add(perm)  # global ceiling
 ```
 
-Trust-row filtering: `Trust.objects.filter_by_user_content_perm(user, Trust, 'change')` resolves `change_trust` and returns the Trust rows the user holds that grant on — a trustee grant on the row, or a TrustGroup local grant on the row that is also in the group's global ceiling. Settlor identity alone is not a grant. Any content model other than Trust returns an empty queryset. A permission for another model, an unsaved permission, or an unknown codename also returns an empty queryset.
+Trust-row filtering: `Trust.objects.filter_by_user_content_perm(user, Trust, 'change')` resolves `change_trust` and returns the Trust rows the user holds that grant on — a trustee grant on the row, or a TrustGroup local grant on the row that is also in the group's global ceiling. Settlor identity alone is not a grant. Any content model other than Trust returns an empty queryset. A permission for another model, an unsaved permission, or an unknown codename also returns an empty queryset. Codename and Trust content type are matched in the SQL, on the queryset's database, when it is evaluated.
 
 | Removed | Replacement |
 | --- | --- |
