@@ -64,8 +64,9 @@ class ZeroSourceLayoutTests(SimpleTestCase):
         self.assertEqual(offenders, [])
 
     def test_zero_does_not_copy_generic_authorization_control_flow(self):
-        """No local granted/compose/filter_authorized. Compiler lives in backends."""
+        """No local permission_q/granted/compose/filter_authorized. Compiler lives in backends."""
         banned = (
+            'def permission_q(',
             'def granted(',
             'def compose(',
             'def filter_authorized(',
@@ -132,7 +133,7 @@ class ZeroPublishMetadataTests(SimpleTestCase):
         self.assertIn('readme = "README.md"', text)
         self.assertNotIn('readme = "DEV.md"', text)
         self.assertIn('license = "BSD-2-Clause"', text)
-        companion = 'c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9'
+        companion = '2fc5955ebed59cfbc431f502f4bb7280d2399c92'
         stale_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
         stale_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
         stale_r5b = '91e1fb690e14a88626ff3c1c05b137da96c6b254'

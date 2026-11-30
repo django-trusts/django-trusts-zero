@@ -37,7 +37,7 @@ dependency and does not provide a Django application. ``ZeroConfig`` keeps
 the historical app label ``trusts`` so existing migrations, tables, content
 types, permissions, and stored rows retain their identities.
 
-Concrete model surface
+Concrete model API
 ----------------------
 
 Representative imports are:
@@ -62,7 +62,7 @@ ceilings.
 Authorization
 -------------
 
-Object checks use Django's normal permission surface:
+Object checks use Django's normal permission API:
 
 .. code-block:: python
 

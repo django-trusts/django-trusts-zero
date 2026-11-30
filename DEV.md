@@ -8,7 +8,7 @@ points at `README.md`, not this file.
 ## Current pairing
 
 This tree is `django-trusts-zero==1.1.0b1`. Exact CI checks out
-django-trusts #379 `c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9`
+django-trusts #379 `2fc5955ebed59cfbc431f502f4bb7280d2399c92`
 so the lockfile names resolve. The package floor stays
 `django-trusts>=1.1.0b1,<2`. #378 (`d5050a82`) is repinned after
 #379 lands.
@@ -50,7 +50,7 @@ See `docs/source/index.rst` and `migrates.md`.
 
 ## Verification
 
-Pair CI pins django-trusts `c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9`
+Pair CI pins django-trusts `2fc5955ebed59cfbc431f502f4bb7280d2399c92`
 only. It checks out that django-trusts candidate and does not install
 `django-trusts-example`. The Zero suite (including `tests/legacy/` historical copies),
 fresh-install, old-path fail-closed, wheel RECORD, and

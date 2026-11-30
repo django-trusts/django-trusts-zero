@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ZeroDocumentationSurfaceTest(SimpleTestCase):
-    def test_rst_describes_current_zero_surface(self):
+    def test_rst_describes_current_zero_api(self):
         rst = (ROOT / "docs" / "source" / "index.rst").read_text()
 
         forbidden = (

@@ -23,7 +23,7 @@ from tests.models import Category
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_PIN = 'c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9'
+CORE_PIN = '2fc5955ebed59cfbc431f502f4bb7280d2399c92'
 STALE_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
 STALE_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
 STALE_R5B = '91e1fb690e14a88626ff3c1c05b137da96c6b254'

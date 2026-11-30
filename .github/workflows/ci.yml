@@ -10,7 +10,7 @@ permissions:
 
 env:
   # django-trusts #379 head. #378 is repinned after #379 lands on dev.
-  COMPANION_KERNEL_SHA: c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9
+  COMPANION_KERNEL_SHA: 2fc5955ebed59cfbc431f502f4bb7280d2399c92
 
 jobs:
   tests:

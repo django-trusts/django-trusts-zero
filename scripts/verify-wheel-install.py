@@ -83,7 +83,7 @@ else:
 
 # Views and URLconfs import decorators after django.setup(). The probe
 # does the same: configure an installed Zero app, set Django up, then
-# import the decorator surface. It also checks that the wheel sat on
+# import the decorator API. It also checks that the wheel sat on
 # top of the kernel (kernel trusts/__init__.py, Zero trusts/zero/).
 OVERLAY_PROBE = r'''
 from pathlib import Path

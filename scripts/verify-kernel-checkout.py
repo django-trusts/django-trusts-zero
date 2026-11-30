@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # Exact django-trusts / kernel candidate.
-KERNEL_HEAD = 'c8ed43e81ba356fa0c40a0bc6bee3f003a70b1e9'
+KERNEL_HEAD = '2fc5955ebed59cfbc431f502f4bb7280d2399c92'
 
 
 def resolved_kernel_head(kernel_root: Path) -> str:
