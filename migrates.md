@@ -576,8 +576,9 @@ Migration-bot checklist:
 
 ## Public companion API (Core #338)
 
-django-trusts `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3` (`1.1.0b1`) is the
-companion this Zero tree pairs with. Registration and queries use that
+django-trusts `e19f2fdb0b9bf281c72b3baedae9948d1b7c7bfc` (#379) is the
+companion this Zero tree's exact CI checks out. The package floor stays
+`django-trusts>=1.1.0b1,<2`. Registration and queries use that
 public surface:
 
 - Each Django app that records relations subclasses `TrustsConfigMixin`.

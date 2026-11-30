@@ -7,10 +7,11 @@ points at `README.md`, not this file.
 
 ## Current pairing
 
-This tree is `django-trusts-zero==1.1.0b1` pairing against the
-django-trusts `1.1.0b1` candidate
-`d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`
-(Core PR #378 / `chat/beta1-preparation`, head d5050a82).
+This tree is `django-trusts-zero==1.1.0b1`. Exact CI checks out
+django-trusts #379 `e19f2fdb0b9bf281c72b3baedae9948d1b7c7bfc`
+so the lockfile names resolve. The package floor stays
+`django-trusts>=1.1.0b1,<2`. #378 (`d5050a82`) is repinned after
+#379 lands.
 
 Earlier unpublished Zero snapshots used `2.0.0.dev0` / `dev1` / `dev2`.
 Those values are not a public compatibility line.
@@ -49,7 +50,7 @@ See `docs/source/index.rst` and `migrates.md`.
 
 ## Verification
 
-Pair CI pins django-trusts `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`
+Pair CI pins django-trusts `e19f2fdb0b9bf281c72b3baedae9948d1b7c7bfc`
 only. It checks out that django-trusts candidate and does not install
 `django-trusts-example`. The Zero suite (including `tests/legacy/` historical copies),
 fresh-install, old-path fail-closed, wheel RECORD, and

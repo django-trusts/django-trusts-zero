@@ -94,7 +94,8 @@ def main() -> int:
         venv = tmp / 'venv'
         _run([sys.executable, '-m', 'virtualenv', str(venv)])
         py = _venv_python(venv)
-        _run([py, '-m', 'pip', 'install', '-q', 'Django>=6.1,<6.2', str(kernel_wheel), str(zero_wheel)])
+        _run([py, '-m', 'pip', 'install', '-q', 'Django>=6.1,<6.2', str(kernel_wheel)])
+        _run([py, '-m', 'pip', 'install', '-q', '--no-deps', str(zero_wheel)])
         out = subprocess.check_output([py, '-c', PAIR_PROBE], text=True)
         if 'pair-import-ok' not in out:
             raise SystemExit('paired import failed: %r' % out)
@@ -113,7 +114,8 @@ def main() -> int:
         venv2 = tmp / 'venv2'
         _run([sys.executable, '-m', 'virtualenv', str(venv2)])
         py2 = _venv_python(venv2)
-        _run([py2, '-m', 'pip', 'install', '-q', 'Django>=6.1,<6.2', str(kernel_wheel), str(zero_wheel)])
+        _run([py2, '-m', 'pip', 'install', '-q', 'Django>=6.1,<6.2', str(kernel_wheel)])
+        _run([py2, '-m', 'pip', 'install', '-q', '--no-deps', str(zero_wheel)])
         _run([py2, '-m', 'pip', 'uninstall', '-y', '-q', 'django-trusts'])
         # cwd is the temp dir so the checkout does not shadow the wheel.
         # Zero's package init reads settings before apps.py imports Core.
