@@ -1,7 +1,7 @@
 """Named filters and live terminal parity (issue #87).
 
 Live ``has_perm`` covers Category, Ticket, Trust, and Group. Dependent
-image rows are on the test app's policy document.
+image rows are on the test app's lockfile.
 """
 
 from django.contrib.auth.models import AnonymousUser, Group, Permission, User
