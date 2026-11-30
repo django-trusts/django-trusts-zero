@@ -136,7 +136,7 @@ Deleted Zero model static methods — no forwarding alias on `Content` or
 | `Content.register_content` | `register_zero_content(registry, Model)` plus `registry.add_named_filter` for V1 names |
 | `Content.get_permission_condition_record` | **Deleted.** Application code must not introspect stored named-filter records. Register with `registry.add_named_filter` only. |
 | `Content.get_permission_condition_func` | **Deleted.** Builders run once at registration; stored named filters are IR inside the catalog. No public callable on records for application code. |
-| `Content.iter_permission_conditions` | **Deleted.** No public iterator over stored filters. Audit what you registered in your own code or use `policy_document(backend=...)` for a backend snapshot. |
+| `Content.iter_permission_conditions` | **Deleted.** No public iterator over stored filters. Audit what you registered in your own code or use `build_lockfile(backend=...)` for a backend snapshot. |
 | `Content._conditions` | **Deleted.** No `.conditions` bag on models. Named filters live in the catalog built from `register` / `add_named_filter`. |
 | `Junction.register_junction` | `register_zero_relations(registry)` |
 | `from trusts.conditions import condition_refs` in production / Meta | Builder `lambda u, p, o: ...` or a named `def` |
@@ -306,7 +306,7 @@ from trusts.zero.decorators import P, R, K, G, O, permission_required
 ```
 
 Behavior is unchanged. Do not replace this family with Core
-`authorization_required` on the 0.x → Zero route.
+`permission_required` on the 0.x → Zero route.
 
 `create_trust_root` creates the self-referential root when missing.
 `grandfather_trust_group_permissions` is `--dry-run` by default; pass
@@ -466,7 +466,7 @@ Then:
 - [ ] Remove `TRUSTS_ALLOW_LEGACY_PERMISSION_CALLBACKS`, `legacy_permission_callbacks_allowed`, `condition_refs`, `trusts.E002`, and `trusts.W001`. A leftover `True` setting is `trusts.E007`.
 - [ ] Retarget `include('trusts.urls')` to `include('trusts.zero.urls')`. Move template overrides to `trusts_zero/team_{detail,form}.html`.
 - [ ] Retarget views, admin, authorization helpers, and management-command imports to `trusts.zero.*`.
-- [ ] Replace `from trusts.decorators import P, R, K, G, O, permission_required` with `from trusts.zero.decorators import P, R, K, G, O, permission_required`. Do not switch this family to Core `authorization_required` as part of the 0.x → Zero route.
+- [ ] Replace `from trusts.decorators import P, R, K, G, O, permission_required` with `from trusts.zero.decorators import P, R, K, G, O, permission_required`. Do not switch this family to Core `permission_required` as part of the 0.x → Zero route.
 - [ ] Retarget query / registration / policy helpers that used to import from `trusts.zero.models`.
 - [ ] Confirm `register_zero_content(Backend().get_registry(), Model)` for each host terminal that needs TUP, explicit `auth.Group`, and the role ceiling. Do not pass `self.recorder` or construct `Ref` / `Along(` in production donation. Call `registry.register(trust=..., ...)`. Do not call `register_relationship(`, `permission_in(`, or `register_permission_condition(`. Do not write literal Python `in` for a ceiling. Do not put `permissions` on a `group=` path. Do not rely on `HistoricalGroupQueryCompiler` or on inferring a Django group from a many-to-many user path.
 - [ ] Confirm startup: canonical settings succeed; old backend path raises `ImproperlyConfigured`.
@@ -520,7 +520,7 @@ protected object the registration reached, including a permission whose
 | Active superuser `user.has_perm` | Django returns `True` before backends | Unchanged. Queryset and enumeration projections do not copy that shortcut |
 
 No schema migration. Existing crossed positives become denials. This
-package does not ship `trusts-policy.lock.yaml`. An application that
+package does not ship `trusts.lock.yaml`. An application that
 renders one from these registrations must regenerate it: `auth.Permission`
 grants gain `const` parameters for the protected model's content identity.
 
@@ -598,7 +598,7 @@ public surface:
   conditions=(code,))`, or Zero's `ContentQuerySet.permitted(perm, user)`.
   An unknown condition name returns an empty queryset from
   `permitted`. `has_perm` with an unknown `:code` is false.
-- What an app recorded: `policy_document(backend='dotted.Backend.path')`.
+- What an app recorded: `build_lockfile(backend='dotted.Backend.path')`.
   Reverse users: `PermittedUsersMixin.get_permitted_users(obj, perm)`.
 
 ## Archaeology

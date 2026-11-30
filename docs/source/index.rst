@@ -196,7 +196,7 @@ Zero:
 
    from trusts.zero.decorators import P, R, K, G, O, permission_required
 
-Core's ``authorization_required`` remains a Core API.
+Core's ``permission_required`` remains a Core API.
 
 Supported versions and limits
 -----------------------------
