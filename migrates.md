@@ -353,7 +353,8 @@ Meta options on this cut; register V1 names with
 
 `has_trust_row_perm` uses `Trust.objects.filter_by_user_content_perm`,
 which filters Trust rows directly over Zero's stored trustee and
-TrustGroup grants. It does not call core scope machinery.
+TrustGroup grants. It does not call core scope machinery. There is no
+deleted ``trust_grant_q`` fallback.
 
 ## Write conveniences (direct ORM)
 
