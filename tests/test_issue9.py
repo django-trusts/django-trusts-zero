@@ -1,4 +1,4 @@
-"""Zero-owned AppConfig and canonical backend on django-trusts 1.0.0rc1."""
+"""Zero-owned AppConfig and canonical backend on django-trusts 1.1.0b1."""
 
 import os
 import subprocess

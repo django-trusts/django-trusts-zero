@@ -1,4 +1,4 @@
-"""#149 R7: companion pin is the exact django-trusts 1.0.0rc1; checkout fails closed."""
+"""#149 R7: companion pin is the exact django-trusts 1.1.0b1; checkout fails closed."""
 
 import importlib.util
 import os
