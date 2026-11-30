@@ -36,6 +36,7 @@ class ZeroDocumentationSurfaceTest(SimpleTestCase):
             "handle.register_permission_condition",
             "register_zero_content(handle, Receipt)",
             "View decorators remain core APIs",
+            "filter_authorized_scopes",
         )
         self.assertEqual([name for name in forbidden if name in rst], [])
 
@@ -62,7 +63,7 @@ class ZeroDocumentationSurfaceTest(SimpleTestCase):
         self.assertIn('project = "django-trusts-zero"', conf)
         self.assertIn('author = "BeeDesk, Inc."', conf)
         self.assertIn('copyright = "2015-2026, BeeDesk, Inc."', conf)
-        self.assertIn('version = "0.12.0.dev0"', conf)
+        self.assertIn('version = "1.1.0b1"', conf)
 
         pyproject = (ROOT / "pyproject.toml").read_text()
         self.assertIn(
@@ -119,7 +120,45 @@ class ZeroMigratesRouteTest(SimpleTestCase):
         self.assertIn("from trusts.zero.models import", text)
         self.assertIn("0001_initial", text)
         self.assertIn("0002_trustgroup", text)
-        self.assertIn("django-trusts>=1.0.0rc1,<2", text)
+        self.assertIn("django-trusts>=1.1.0b1,<2", text)
+        self.assertIn("# migrates.md — django-trusts-zero 1.1.0b1", text)
+        self.assertIn("New (`django-trusts-zero==1.1.0b1`)", text)
+        self.assertIn("django-trusts below `1.1.0b1`", text)
+        self.assertIn(
+            "Requires-Dist: django-trusts>=1.1.0b1,<2",
+            text,
+        )
+        self.assertIn(
+            "Confirm `pip` refuses django-trusts below `1.1.0b1` against this wheel "
+            "(`django-trusts>=1.1.0b1,<2`)",
+            text,
+        )
+        self.assertIn(
+            "Confirm Zero package version is `1.1.0b1` and the django-trusts floor is "
+            "`>=1.1.0b1,<2`",
+            text,
+        )
+        self.assertNotIn("Leave Zero package version at `0.12.0.dev0`", text)
+        self.assertNotIn("0.12.0.dev0", text)
+        self.assertNotIn("1.0.0rc1", text)
+        self.assertIn("filter_by_permitted_content", text)
+        self.assertNotIn("filter_authorized_scopes", text)
+        self.assertNotIn("from trusts.core import PlanQueryCompiler", text)
+        self.assertNotIn("from trusts.conditions import PermissionConditionNotQueryable", text)
+        self.assertNotIn("donate_content_permission_conditions", text)
+        self.assertIn("register_zero_meta_option_names", text)
+        self.assertIn("from trusts.errors import PermissionConditionError", text)
+        deleted_start = text.index("Deleted Zero model static methods")
+        deleted_section = text[deleted_start:text.index("Arbitrary", deleted_start)]
+        self.assertNotIn("backend.registry.get_permission_condition_record", deleted_section)
+        self.assertNotIn("backend.registry.iter_permission_conditions", deleted_section)
+        self.assertNotIn("iter_live_permission_conditions", deleted_section)
+        self.assertNotIn("trusts.checks", deleted_section)
+        self.assertNotIn("TrustsRegistry.conditions", deleted_section)
+        self.assertIn(
+            "Application code must not introspect stored named-filter records",
+            deleted_section,
+        )
         self.assertIn("set_condition_lookup", text)
         self.assertIn("include('trusts.zero.urls')", text)
         self.assertIn("create_trust_root", text)

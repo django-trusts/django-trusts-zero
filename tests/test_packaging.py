@@ -126,8 +126,8 @@ class ZeroPublishMetadataTests(SimpleTestCase):
     def test_pyproject_requires_final_core_floor(self):
         text = (ROOT / 'pyproject.toml').read_text()
         self.assertIn('name = "django-trusts-zero"', text)
-        self.assertIn('version = "0.12.0.dev0"', text)
-        self.assertIn('"django-trusts>=1.0.0rc1,<2"', text)
+        self.assertIn('version = "1.1.0b1"', text)
+        self.assertIn('"django-trusts>=1.1.0b1,<2"', text)
         self.assertIn('"Django>=6.1,<6.2"', text)
         self.assertIn('readme = "README.md"', text)
         self.assertNotIn('readme = "DEV.md"', text)

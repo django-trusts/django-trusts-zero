@@ -7,9 +7,10 @@ points at `README.md`, not this file.
 
 ## Current pairing
 
-This tree is `django-trusts-zero==0.12.0.dev0` pairing against
-django-trusts `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`
-(Core #378 head).
+This tree is `django-trusts-zero==1.1.0b1` pairing against the
+django-trusts `1.1.0b1` candidate
+`d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`
+(Core PR #378 / `chat/beta1-preparation`, head d5050a82).
 
 Earlier unpublished Zero snapshots used `2.0.0.dev0` / `dev1` / `dev2`.
 Those values are not a public compatibility line.
@@ -38,7 +39,7 @@ AUTHENTICATION_BACKENDS = (
 )
 ```
 
-`Requires-Dist`: `django-trusts>=1.0.0rc1,<2`.
+`Requires-Dist`: `django-trusts>=1.1.0b1,<2`.
 
 The old settings path `'trusts.backends.TrustModelBackend'` fails at
 startup with `ImproperlyConfigured`. Persisted Django app label,
