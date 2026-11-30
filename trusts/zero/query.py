@@ -5,6 +5,7 @@ so ``models.py`` stays declarative. Manager *attachment* remains on the
 model classes.
 """
 
+from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.db.models import Exists, OuterRef, Q
 
@@ -123,6 +124,12 @@ class TrustManager(ContentManager):
         - ``exclude_root=True`` drops ``TRUSTS_ROOT_PK``.
         - ``filter_by_user_perm`` is unchanged (membership/trustee, no
           permission name).
+        - The permission must be a saved row for Trust's content type,
+          whether it is passed as an instance, a codename, or
+          ``app_label.codename``. Another model's permission, an unsaved
+          instance, and an unknown codename yield an empty queryset and
+          do not raise. The trustee branch and the group/role branch
+          both use that resolved row.
         - A ``:condition`` suffix raises ``PermissionConditionError``.
           This API filters Trust rows by stored grants, so it does not
           compile V1 conditions (unlike ``ContentQuerySet.permitted``).
@@ -141,7 +148,9 @@ class TrustManager(ContentManager):
         content = getattr(content._meta, 'concrete_model', content)
         if content is not self.model._meta.concrete_model:
             return self.none()
-        permission = resolve_content_permission(content, perm_name)
+        permission = _saved_model_permission(content, perm_name)
+        if permission is None:
+            return self.none()
         trustee_model = self.model._meta.get_field('trustees').related_model
         trust_group_model = self.model._meta.get_field('trustgroups').related_model
         trustee_grant = Exists(
@@ -163,3 +172,29 @@ class TrustManager(ContentManager):
         if exclude_root and ROOT_PK is not None:
             qs = qs.exclude(pk=ROOT_PK)
         return qs.distinct()
+
+
+def _saved_model_permission(model, perm_name):
+    """Saved permission for ``model``'s content type, or None.
+
+    ``resolve_content_permission`` returns a ``Permission`` instance
+    unchanged. Comparing that primary key alone would treat another
+    model's permission as a Trust grant. Missing codenames, wrong app
+    labels, unsaved instances, and any row whose content type is not
+    ``model`` are an empty result. Named conditions are rejected by the
+    caller before this runs.
+    """
+    Permission = get_permission_model()
+    try:
+        permission = resolve_content_permission(model, perm_name)
+    except Permission.DoesNotExist:
+        return None
+    pk = getattr(permission, 'pk', None)
+    if not pk:
+        return None
+    content_type = ContentType.objects.get_for_model(
+        model, for_concrete_model=True,
+    )
+    return Permission.objects.filter(
+        pk=pk, content_type=content_type,
+    ).first()

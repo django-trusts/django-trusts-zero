@@ -373,7 +373,7 @@ accountants.user_set.add(user)
 accountants.permissions.add(perm)  # global ceiling
 ```
 
-Trust-row filtering: `Trust.objects.filter_by_user_content_perm(user, Trust, 'change')` resolves `change_trust` and returns the Trust rows the user holds that grant on — a trustee grant on the row, or a TrustGroup local grant on the row that is also in the group's global ceiling. Settlor identity alone is not a grant. Any content model other than Trust returns an empty queryset.
+Trust-row filtering: `Trust.objects.filter_by_user_content_perm(user, Trust, 'change')` resolves `change_trust` and returns the Trust rows the user holds that grant on — a trustee grant on the row, or a TrustGroup local grant on the row that is also in the group's global ceiling. Settlor identity alone is not a grant. Any content model other than Trust returns an empty queryset. A permission for another model, an unsaved permission, or an unknown codename also returns an empty queryset.
 
 | Removed | Replacement |
 | --- | --- |
@@ -478,7 +478,7 @@ Then:
 - [ ] `filter_by_user_content_perm(user, Trust, 'change')` must keep returning the Trust rows the user holds `change_trust` on; any other content model returns an empty queryset.
 - [ ] Confirm first-party donation remains zero-SQL. A registration after the catalog is built raises `TrustsConfigurationError`.
 - [ ] Confirm that raise happens before the builder is invoked.
-- [ ] Search application-facing Zero paths for `register_relationship(`, `permission_in(`, `register_permission_condition(`, `handle`, `.registry` used for donation idempotency, and Core pin `155e626aa902376337cd693739d72a710d9ff2d8`. Literal Python `in` stays unsupported. Classify genuine Core-internal test fixtures separately.
+- [ ] Search application-facing Zero paths for `register_relationship(`, `permission_in(`, `register_permission_condition(`, `handle`, `.registry` used for donation idempotency, and Core pin `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`. Literal Python `in` stays unsupported. Classify genuine Core-internal test fixtures separately.
 - [ ] Do not apply a new Trusts schema or data migration; none was added.
 - [ ] Leave Zero package version at `0.12.0.dev0` and django-trusts floor at `1.0.0rc1`.
 
@@ -568,7 +568,7 @@ Migration-bot checklist:
 
 ## Public companion API (Core #338)
 
-django-trusts `155e626aa902376337cd693739d72a710d9ff2d8` is the
+django-trusts `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3` is the
 companion this Zero tree pairs with. Registration and queries use that
 public surface:
 

@@ -1,0 +1,338 @@
+"""Trust-row permission identity: one matrix over the grant surfaces.
+
+A reported miss is a sample of its class. These cases cross the ways a
+caller names a permission, which content type that permission belongs
+to, how the grant is stored, and which Zero entry point is asked.
+``filter_scope_rows`` is gone; the row filter does not delegate to it.
+"""
+
+from django.contrib.auth.models import AnonymousUser, Group, Permission, User
+from django.contrib.contenttypes.models import ContentType
+from django.core.management import call_command
+from django.test import TestCase
+
+from tests.legacy.helpers import enable_local_group_grant
+from tests.models import AutoAdminCategory, Category
+from trusts.errors import PermissionConditionError
+from trusts.models import PermittedUsersMixin
+from trusts.zero.authorization import has_trust_row_perm
+from trusts.zero.models import (
+    Role, Trust, TrustGroup, TrustGroupPermission, TrustUserPermission,
+)
+from trusts.zero import query as zero_query
+from trusts.zero import views as zero_views
+
+
+class TrustRowPermissionMatrixTests(TestCase):
+    def setUp(self):
+        call_command('create_trust_root')
+        self.alice = User.objects.create_user('matrix-alice', 'a@example.com', 'x')
+        self.bob = User.objects.create_user('matrix-bob', 'b@example.com', 'x')
+        self.inactive = User.objects.create_user(
+            'matrix-idle', 'i@example.com', 'x', is_active=False,
+        )
+        self.superuser = User.objects.create_superuser(
+            'matrix-sue', 's@example.com', 'x',
+        )
+        self.root = Trust.objects.get_root()
+        self.org = Trust.objects.create(
+            settlor=self.alice, trust=self.root, title='Matrix Org',
+        )
+        self.child = Trust.objects.create(
+            settlor=self.alice, trust=self.org, title='Matrix Child',
+        )
+        self.other = Trust.objects.create(
+            settlor=self.bob, trust=self.root, title='Matrix Other',
+        )
+        self.trust_ct = ContentType.objects.get_for_model(Trust)
+        self.change_trust = Permission.objects.get(
+            content_type=self.trust_ct, codename='change_trust',
+        )
+        self.add_trust = Permission.objects.get(
+            content_type=self.trust_ct, codename='add_trust',
+        )
+        self.change_group = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(Group),
+            codename='change_group',
+        )
+        self.read_category = Permission.objects.get(
+            content_type=ContentType.objects.get_for_model(Category),
+            codename='read_category',
+        )
+        self.group = Group.objects.create(name='matrix-group')
+        self.role = Role.objects.create(name='matrix-role')
+        self.anon = AnonymousUser()
+
+    def _reload(self, user):
+        if not getattr(user, 'pk', None):
+            return user
+        return User.objects.get(pk=user.pk)
+
+    def _reset(self):
+        TrustUserPermission.objects.all().delete()
+        TrustGroupPermission.objects.all().delete()
+        TrustGroup.objects.all().delete()
+        self.group.permissions.clear()
+        self.group.user_set.clear()
+        self.role.permissions.clear()
+        self.role.groups.clear()
+
+    def _grant(self, path, trust, perm, user=None):
+        user = self.alice if user is None else user
+        if path == 'trustee':
+            TrustUserPermission.objects.create(
+                trust=trust, entity=user, permission=perm,
+            )
+            return
+        self.group.user_set.add(user)
+        if path == 'group':
+            self.group.permissions.add(perm)
+        elif path == 'role':
+            self.role.permissions.add(perm)
+            self.role.groups.add(self.group)
+        else:
+            raise AssertionError(path)
+        enable_local_group_grant(trust, self.group, perm)
+
+    def _forms(self):
+        return (
+            ('instance', self.change_trust),
+            ('codename', 'change_trust'),
+            ('dotted', 'trusts.change_trust'),
+            ('action', 'change'),
+        )
+
+    def _misses(self):
+        return (
+            ('wrong_instance', self.change_group),
+            ('wrong_codename', 'change_group'),
+            ('wrong_app', 'auth.change_group'),
+            ('wrong_app_same_codename', 'auth.change_trust'),
+            ('missing_codename', 'nonexistent_permission'),
+            ('missing_dotted', 'trusts.not_a_real_perm'),
+            ('unsaved_instance', Permission(
+                codename='change_trust', content_type=self.trust_ct,
+            )),
+        )
+
+    def _assert_rows(self, user, perm, expect, exclude_root=True):
+        user = self._reload(user)
+        qs = Trust.objects.filter_by_user_content_perm(
+            user, Trust, perm, exclude_root=exclude_root,
+        )
+        found = _pks(qs)
+        self.assertEqual(found, expect)
+        listed = list(qs)
+        self.assertEqual(len(listed), len(expect))
+        self.assertEqual(len({row.pk for row in listed}), len(expect))
+        wide = _pks(Trust.objects.filter_by_user_content_perm(
+            user, Trust, perm, exclude_root=False,
+        ))
+        for trust in (self.root, self.org, self.child, self.other):
+            self.assertEqual(
+                has_trust_row_perm(user, trust, perm),
+                trust.pk in wide,
+            )
+        return found
+
+    def test_grant_paths_accept_only_a_trust_permission(self):
+        for path in ('trustee', 'group', 'role'):
+            for name, perm in self._forms():
+                with self.subTest(path=path, perm=name):
+                    self._reset()
+                    self._grant(path, self.org, self.change_trust)
+                    self._assert_rows(self.alice, perm, {self.org.pk})
+            for name, perm in self._misses():
+                with self.subTest(path=path, perm=name):
+                    self._reset()
+                    self._grant(path, self.org, self.change_trust)
+                    # The stored grant is change_trust. A different
+                    # permission must not select that row.
+                    self._assert_rows(self.alice, perm, set())
+                    self._reset()
+                    # The stored grant IS the other model's permission.
+                    # Both branches still return nothing.
+                    if path == 'trustee':
+                        TrustUserPermission.objects.create(
+                            trust=self.org, entity=self.alice,
+                            permission=self.change_group,
+                        )
+                    else:
+                        self._grant(path, self.org, self.change_group)
+                    self._assert_rows(self.alice, perm, set())
+
+    def test_named_condition_raises_and_other_content_is_empty(self):
+        self._grant('trustee', self.org, self.change_trust)
+        for perm in (
+            'change:own',
+            'change_trust:own',
+            'trusts.change_trust:own',
+            'trusts.change_trust:never',
+        ):
+            with self.subTest(perm=perm):
+                with self.assertRaises(PermissionConditionError):
+                    Trust.objects.filter_by_user_content_perm(
+                        self.alice, Trust, perm,
+                    )
+                with self.assertRaises(PermissionConditionError):
+                    has_trust_row_perm(self.alice, self.org, perm)
+                with self.assertRaises(PermissionConditionError):
+                    Trust.objects.filter_by_user_content_perm(
+                        self.inactive, Trust, perm,
+                    )
+        for content in (Category, AutoAdminCategory, self.org):
+            with self.subTest(content=content):
+                self.assertFalse(
+                    Trust.objects.filter_by_user_content_perm(
+                        self.alice, content, 'add',
+                    ).exists()
+                )
+                self.assertFalse(
+                    Trust.objects.filter_by_user_content_perm(
+                        self.alice, content, self.read_category,
+                    ).exists()
+                )
+        self.assertFalse(hasattr(zero_query, 'filter_scope_rows'))
+
+    def test_principals_fail_closed_without_a_settlor_shortcut(self):
+        self._grant('trustee', self.org, self.change_trust)
+        self._assert_rows(self.bob, 'change', set())
+        self._assert_rows(self.inactive, 'change', set())
+        self._assert_rows(self.anon, self.change_trust, set())
+        self._assert_rows(self.superuser, 'change', set())
+        self.assertTrue(self.superuser.has_perm('trusts.change_trust', self.child))
+        self.assertFalse(
+            list(Trust.objects.permitted('change', self.superuser)),
+        )
+        self._reset()
+        # Alice settlor of org and child, with no grant.
+        self._assert_rows(self.alice, 'change', set())
+        self.assertFalse(has_trust_row_perm(self.alice, self.org, 'change'))
+        self.assertFalse(self.alice.has_perm('trusts.change_trust', self.org))
+        self.assertFalse(self.alice.has_perm('trusts.change_trust', self.child))
+
+    def test_root_exclusion_child_isolation_and_one_row(self):
+        self._grant('trustee', self.root, self.change_trust)
+        self._assert_rows(self.alice, 'change', set(), exclude_root=True)
+        self._assert_rows(self.alice, 'change', {self.root.pk}, exclude_root=False)
+        self.assertNotIn(self.org.pk, _pks(
+            Trust.objects.filter_by_user_content_perm(
+                self.alice, Trust, 'change', exclude_root=False,
+            )
+        ))
+        self._reset()
+        self._grant('trustee', self.org, self.change_trust)
+        self._grant('group', self.org, self.change_trust)
+        found = self._assert_rows(self.alice, self.change_trust, {self.org.pk})
+        self.assertEqual(found, {self.org.pk})
+        self.assertNotIn(self.child.pk, found)
+        alice = self._reload(self.alice)
+        # Parent hop: has_perm answers the child, the row filter answers
+        # the row the grant is stored on. They are not the same question.
+        self.assertFalse(alice.has_perm('trusts.change_trust', self.org))
+        self.assertTrue(alice.has_perm('trusts.change_trust', self.child))
+        self.assertTrue(has_trust_row_perm(alice, self.org, 'change'))
+        self.assertFalse(has_trust_row_perm(alice, self.child, 'change'))
+
+    def test_no_upward_hop_and_crossed_ceiling(self):
+        self._grant('trustee', self.child, self.change_trust)
+        self._assert_rows(self.alice, 'change', {self.child.pk})
+        self._reset()
+        self.group.user_set.add(self.alice)
+        self.group.permissions.add(self.change_group)
+        self.role.permissions.add(self.change_trust)
+        self.role.groups.add(self.group)
+        enable_local_group_grant(self.org, self.group, self.change_group)
+        self._assert_rows(self.alice, 'change', set())
+        self._assert_rows(self.alice, self.change_group, set())
+
+    def test_ceiling_is_the_same_permission(self):
+        self.group.user_set.add(self.alice)
+        self.group.permissions.add(self.change_trust, self.add_trust)
+        enable_local_group_grant(self.org, self.group, self.change_trust)
+        self.group.permissions.remove(self.change_trust)
+        self._assert_rows(self.alice, 'change', set())
+        self.role.permissions.add(self.change_trust)
+        self.role.groups.add(self.group)
+        self._assert_rows(self.alice, 'change', {self.org.pk})
+
+    def test_new_team_form_matches_the_change_row_filter(self):
+        self._grant('group', self.org, self.change_trust)
+        self._grant('trustee', self.root, self.change_trust, user=self.alice)
+        for user in (self.alice, self.bob, self.inactive, self.superuser, self.anon):
+            with self.subTest(user=getattr(user, 'username', 'anonymous')):
+                form = zero_views.NewTeamForm(user=user)
+                direct = Trust.objects.none()
+                if getattr(user, 'pk', None):
+                    direct = Trust.objects.filter_by_user_content_perm(
+                        self._reload(user), Trust, 'change', exclude_root=True,
+                    )
+                self.assertEqual(
+                    _pks(form.fields['trust'].queryset),
+                    _pks(direct),
+                )
+        self.assertNotIn(
+            self.root.pk,
+            _pks(zero_views.NewTeamForm(user=self.alice).fields['trust'].queryset),
+        )
+        self.assertIn(
+            self.org.pk,
+            _pks(zero_views.NewTeamForm(user=self.alice).fields['trust'].queryset),
+        )
+
+    def test_list_and_object_paths_deny_a_foreign_permission(self):
+        TrustUserPermission.objects.create(
+            trust=self.org, entity=self.alice, permission=self.change_trust,
+        )
+        TrustUserPermission.objects.create(
+            trust=self.org, entity=self.alice, permission=self.read_category,
+        )
+        TrustUserPermission.objects.create(
+            trust=self.org, entity=self.alice, permission=self.change_group,
+        )
+        category = Category.objects.create(trust=self.org, name='matrix-cat')
+        alice = self._reload(self.alice)
+        code = 'trusts_zero_tests.read_category'
+        self.assertEqual(
+            alice.has_perm(code, category),
+            category in list(Category.objects.permitted('read', alice)),
+        )
+        self.assertTrue(alice.has_perm(code, category))
+        self.assertIn(
+            alice.pk,
+            _pks(PermittedUsersMixin.get_permitted_users(
+                category, self.read_category,
+            )),
+        )
+        self.assertFalse(
+            Trust.objects.filter_by_user_content_perm(
+                alice, Category, 'read',
+            ).exists()
+        )
+        for perm in (self.change_group, 'auth.change_group'):
+            with self.subTest(perm=perm):
+                self.assertFalse(list(Trust.objects.permitted(perm, alice)))
+                self.assertFalse(list(Category.objects.permitted(perm, alice)))
+                self.assertFalse(
+                    PermittedUsersMixin.get_permitted_users(category, perm).exists()
+                )
+                self.assertFalse(
+                    PermittedUsersMixin.get_permitted_users(self.org, perm).exists()
+                )
+        self.assertFalse(list(Trust.objects.permitted(self.read_category, alice)))
+        self.assertIn(category, list(Category.objects.permitted(self.read_category, alice)))
+        self.assertFalse(
+            PermittedUsersMixin.get_permitted_users(self.org, self.read_category).exists()
+        )
+        self.assertFalse(alice.has_perm('auth.change_group', category))
+        self.assertFalse(alice.has_perm('auth.change_group', self.org))
+        self.assertFalse(
+            list(Category.objects.permitted('no_such_codename', alice)),
+        )
+        self.assertFalse(self.inactive.has_perm(code, category))
+        self.assertFalse(list(Category.objects.permitted('read', self.inactive)))
+        self.assertFalse(list(Category.objects.permitted('read', self.anon)))
+
+
+def _pks(qs):
+    return set(qs.values_list('pk', flat=True))
