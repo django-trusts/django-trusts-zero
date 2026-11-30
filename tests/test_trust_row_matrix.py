@@ -344,6 +344,121 @@ class TrustRowPermissionMatrixTests(TestCase):
             )
 
 
+    def test_foreign_app_with_the_same_model_name_is_not_a_trust_grant(self):
+        foreign = _foreign_trust_permission('default')
+        with self.assertRaises(Permission.DoesNotExist):
+            Trust.objects.get_permission('other_app.change_trust')
+        self.assertEqual(
+            Trust.objects.get_permission('trusts.change_trust').pk,
+            self.change_trust.pk,
+        )
+        alice = self._reload(self.alice)
+        foreign_asks = (
+            ('dotted', 'other_app.change_trust'),
+            ('instance', foreign),
+        )
+        real_asks = (
+            ('dotted', 'trusts.change_trust'),
+            ('codename', 'change_trust'),
+            ('action', 'change'),
+            ('instance', self.change_trust),
+        )
+        for path in ('trustee', 'group', 'role'):
+            self._reset()
+            for trust in (self.root, self.org, self.child):
+                self._grant(path, trust, foreign)
+            for name, perm in foreign_asks + real_asks:
+                for route, qs in self._routes(alice, perm):
+                    with self.subTest(stored='foreign', path=path, perm=name, route=route):
+                        self.assertEqual(_pks(qs), set())
+                        for trust in (self.root, self.org, self.child):
+                            self.assertFalse(has_trust_row_perm(alice, trust, perm))
+            self._reset()
+            self._grant(path, self.org, self.change_trust)
+            for name, perm in foreign_asks:
+                for route, qs in self._routes(alice, perm):
+                    with self.subTest(stored='real', path=path, perm=name, route=route):
+                        self.assertEqual(_pks(qs), set())
+                        self.assertFalse(has_trust_row_perm(alice, self.org, perm))
+                        self.assertFalse(has_trust_row_perm(alice, self.child, perm))
+            for name, perm in real_asks:
+                with self.subTest(stored='real', path=path, perm=name):
+                    found = self._assert_rows(alice, perm, {self.org.pk})
+                    self.assertNotIn(self.child.pk, found)
+        self._probe_same_name_content_list(alice, foreign)
+
+
+    def _routes(self, user, perm):
+        built = Trust.objects.filter_by_user_content_perm(
+            user, Trust, perm, exclude_root=False,
+        )
+        return (
+            ('manager', Trust.objects.filter_by_user_content_perm(
+                user, Trust, perm, exclude_root=False,
+            )),
+            ('db_manager', Trust.objects.db_manager('default').filter_by_user_content_perm(
+                user, Trust, perm, exclude_root=False,
+            )),
+            ('using', Trust.objects.using('default').filter_by_user_content_perm(
+                user, Trust, perm, exclude_root=False,
+            )),
+            ('construct_using', built.using('default')),
+        )
+
+
+    def _probe_same_name_content_list(self, alice, foreign):
+        category_type = ContentType.objects.create(
+            app_label='other_app', model='category',
+        )
+        foreign_read = Permission.objects.create(
+            content_type=category_type,
+            codename='read_category',
+            name='Foreign read category',
+        )
+        category = Category.objects.create(trust=self.org, name='same-name')
+        TrustUserPermission.objects.create(
+            trust=self.org, entity=alice, permission=foreign,
+        )
+        TrustUserPermission.objects.create(
+            trust=self.org, entity=alice, permission=foreign_read,
+        )
+        TrustUserPermission.objects.create(
+            trust=self.org, entity=alice, permission=self.read_category,
+        )
+        self.assertIn(category, list(Category.objects.permitted('read', alice)))
+        self.assertIn(
+            category, list(Category.objects.permitted(self.read_category, alice)),
+        )
+        self.assertTrue(alice.has_perm('trusts_zero_tests.read_category', category))
+        self.assertEqual(
+            zero_query._list_permission(Category, 'other_app.read_category'),
+            'other_app.read_category',
+        )
+        self.assertEqual(
+            zero_query._list_permission(Trust, 'other_app.change_trust'),
+            'other_app.change_trust',
+        )
+        for perm in ('other_app.read_category', foreign_read):
+            self.assertNotIn(category, list(Category.objects.permitted(perm, alice)))
+            self.assertFalse(alice.has_perm(
+                perm if isinstance(perm, str) else 'other_app.read_category',
+                category,
+            ))
+            self.assertFalse(
+                PermittedUsersMixin.get_permitted_users(category, perm).exists()
+            )
+        for perm in ('other_app.change_trust', foreign):
+            self.assertFalse(list(Trust.objects.permitted(perm, alice)))
+            self.assertFalse(alice.has_perm('other_app.change_trust', self.org))
+            self.assertFalse(alice.has_perm('other_app.change_trust', self.child))
+            self.assertFalse(
+                PermittedUsersMixin.get_permitted_users(self.org, perm).exists()
+            )
+            self.assertFalse(
+                PermittedUsersMixin.get_permitted_users(self.child, perm).exists()
+            )
+
+
     def _reload(self, user):
         if not getattr(user, 'pk', None):
             return user
@@ -498,6 +613,80 @@ class TrustRowAliasTests(TestCase):
                         if form_name not in ('default_instance', 'collided_instance'):
                             self.assertTrue(has_trust_row_perm(alice, good, perm))
 
+    def test_foreign_app_on_another_database_is_not_a_trust_grant(self):
+        alice = User.objects.db_manager('other').create_user(
+            'foreign-alice', 'foreign-alice@example.com', 'x',
+        )
+        root = Trust(id=1, title='foreign-root', settlor=alice)
+        root.trust = root
+        root.save(using='other')
+        org = Trust.objects.using('other').create(
+            settlor=alice, trust=root, title='foreign-org',
+        )
+        child = Trust.objects.using('other').create(
+            settlor=alice, trust=org, title='foreign-child',
+        )
+        real = Permission.objects.using('other').get(
+            codename='change_trust',
+            content_type__app_label='trusts',
+            content_type__model='trust',
+        )
+        foreign = _foreign_trust_permission('other')
+        group = Group.objects.using('other').create(name='foreign-group')
+        role = Role.objects.using('other').create(name='foreign-role')
+        foreign_asks = (
+            ('dotted', 'other_app.change_trust'),
+            ('instance', foreign),
+        )
+        real_asks = (
+            ('dotted', 'trusts.change_trust'),
+            ('codename', 'change_trust'),
+            ('instance', real),
+        )
+        for path in ('trustee', 'group', 'role'):
+            self._clear_other_grants()
+            for trust, perm in (
+                (root, foreign), (org, foreign), (child, foreign),
+            ):
+                self._grant_other(path, trust, perm, alice, group, role)
+            for name, perm in foreign_asks + real_asks:
+                for route, qs in self._other_routes(alice, perm):
+                    with self.subTest(stored='foreign', path=path, perm=name, route=route):
+                        self.assertEqual(_pks(qs), set())
+                        for trust in (root, org, child):
+                            self.assertFalse(has_trust_row_perm(alice, trust, perm))
+            self._clear_other_grants()
+            self._grant_other(path, org, real, alice, group, role)
+            for name, perm in foreign_asks:
+                for route, qs in self._other_routes(alice, perm):
+                    with self.subTest(stored='real', path=path, perm=name, route=route):
+                        self.assertEqual(_pks(qs), set())
+                        self.assertFalse(has_trust_row_perm(alice, org, perm))
+                        self.assertFalse(has_trust_row_perm(alice, child, perm))
+            for name, perm in real_asks:
+                for route, qs in self._other_routes(alice, perm):
+                    with self.subTest(stored='real', path=path, perm=name, route=route):
+                        self.assertEqual(_pks(qs), {org.pk})
+                        self.assertTrue(has_trust_row_perm(alice, org, perm))
+                        self.assertFalse(has_trust_row_perm(alice, child, perm))
+                        self.assertFalse(has_trust_row_perm(alice, root, perm))
+
+
+    def _other_routes(self, user, perm):
+        built = Trust.objects.filter_by_user_content_perm(
+            user, Trust, perm, exclude_root=False,
+        )
+        return (
+            ('db_manager', Trust.objects.db_manager('other').filter_by_user_content_perm(
+                user, Trust, perm, exclude_root=False,
+            )),
+            ('using', Trust.objects.using('other').filter_by_user_content_perm(
+                user, Trust, perm, exclude_root=False,
+            )),
+            ('construct_using', built.using('other')),
+        )
+
+
     def _clear_other_grants(self):
         TrustUserPermission.objects.using('other').all().delete()
         TrustGroupPermission.objects.using('other').all().delete()
@@ -526,3 +715,15 @@ class TrustRowAliasTests(TestCase):
 
 def _pks(qs):
     return set(qs.values_list('pk', flat=True))
+
+
+def _foreign_trust_permission(using):
+    content_type, _created = ContentType.objects.using(using).get_or_create(
+        app_label='other_app', model='trust',
+    )
+    permission, _created = Permission.objects.using(using).get_or_create(
+        content_type=content_type,
+        codename='change_trust',
+        defaults={'name': 'Can change trust'},
+    )
+    return permission

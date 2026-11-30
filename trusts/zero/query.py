@@ -98,10 +98,13 @@ class TrustQuerySet(ContentQuerySet):
         - ``filter_by_user_perm`` is unchanged (membership/trustee, no
           permission name).
         - Permission identity is part of the SQL, evaluated on this
-          queryset's database. A codename or ``app_label.codename``
-          matches that codename on Trust's content type. A permission
-          instance matches its primary key plus that same content type
-          and its codename. Another model's permission, an unsaved
+          queryset's database. The content type is always Trust's own
+          ``(app_label, model)``. A codename matches that codename on
+          that content type. A dotted label whose app is not Trust's
+          returns an empty queryset; the requested app is not written
+          into the predicate. A permission instance matches its primary
+          key, its content type, and its codename, and still has to be
+          Trust's content type. Another model's permission, an unsaved
           instance, and an unknown codename yield an empty queryset and
           do not raise. Changing the permission row after this queryset
           is built is visible at evaluation.
@@ -184,11 +187,14 @@ class TrustManager(ContentManager.from_queryset(TrustQuerySet)):
 
 
 def _permission_identity(model, perm_name):
-    """Codename and content-type identity for ``perm_name``. No query.
+    """Codename pinned to ``model``'s own content type. No query.
 
-    Returns ``(kind, pk, codename, app_label, model_name)``. ``kind`` is
-    ``'pk'`` for a saved permission instance and ``'code'`` for a string.
-    ``None`` is an unsaved instance, which cannot match a grant.
+    Returns ``(kind, pk, codename, app_label, model_name, ct_id)``.
+    ``app_label`` and ``model_name`` are the protected model's, never
+    the caller's. ``kind`` is ``'pk'`` for a saved permission instance
+    and ``'code'`` for a string. ``ct_id`` is that instance's
+    ``content_type_id``. ``None`` is no match: an unsaved instance, or a
+    dotted app that is not the model's.
     """
     Permission = get_permission_model()
     app_label = model._meta.app_label
@@ -196,31 +202,36 @@ def _permission_identity(model, perm_name):
     if isinstance(perm_name, Permission):
         pk = perm_name.pk
         codename = getattr(perm_name, 'codename', None)
+        ct_id = perm_name.content_type_id
         if (
-            not pk or not isinstance(codename, str) or not codename
-            or ':' in codename
+            not pk or not ct_id or not isinstance(codename, str)
+            or not codename or ':' in codename
         ):
             return None
-        return ('pk', pk, codename, app_label, model_name)
+        return ('pk', pk, codename, app_label, model_name, ct_id)
     text = '' if perm_name is None else str(perm_name)
     if '.' in text:
         parsed_app, codename, _cond = parse_perm_code(text)
-        app_label = parsed_app.lower()
+        if parsed_app.lower() != app_label.lower():
+            return None
     else:
         codename = text.partition(':')[0]
         if '_' not in codename:
             codename = '%s_%s' % (codename, model_name)
-    return ('code', None, codename, app_label, model_name)
+    if not codename:
+        return None
+    return ('code', None, codename, app_label, model_name, None)
 
 
 def _permission_lookups(path, identity):
     """Lookups that pin one permission relation to ``identity``.
 
     All keys belong in a single ``filter()`` or ``Q`` so a many-to-many
-    hop stays one join. ``app_label`` and ``model`` are Trust's content
-    type for this API, not a previously loaded ``ContentType`` row.
+    hop stays one join. ``app_label`` and ``model`` are the protected
+    model's content type. An instance also pins ``content_type_id``, so
+    a different content type cannot satisfy the same row.
     """
-    kind, pk, codename, app_label, model_name = identity
+    kind, pk, codename, app_label, model_name, ct_id = identity
     lookups = {
         '%s__codename' % path: codename,
         '%s__content_type__app_label' % path: app_label,
@@ -228,6 +239,7 @@ def _permission_lookups(path, identity):
     }
     if kind == 'pk':
         lookups['%s__pk' % path] = pk
+        lookups['%s__content_type_id' % path] = ct_id
     return lookups
 
 
@@ -236,14 +248,27 @@ def _list_permission(model, perm):
 
     A saved instance is returned as itself. A string becomes
     ``app_label.codename`` so core compiles the codename in SQL on the
-    queryset's database. An unsaved instance is ``None``.
+    queryset's database. A dotted app is the one the caller wrote; this
+    codec does not rewrite it onto the model. An unsaved instance is
+    ``None``.
     """
-    identity = _permission_identity(model, perm)
-    if identity is None:
-        return None
-    kind, _pk, codename, app_label, _model_name = identity
-    if kind == 'pk':
+    Permission = get_permission_model()
+    if isinstance(perm, Permission):
+        if not getattr(perm, 'pk', None):
+            return None
+        codename = getattr(perm, 'codename', None)
+        if not isinstance(codename, str) or not codename or ':' in codename:
+            return None
         return perm
+    text = '' if perm is None else str(perm)
+    if '.' in text:
+        app_label, codename, _cond = parse_perm_code(text)
+        app_label = app_label.lower()
+    else:
+        app_label = model._meta.app_label
+        codename = text.partition(':')[0]
+        if '_' not in codename:
+            codename = '%s_%s' % (codename, model._meta.model_name)
     if not app_label or not codename:
         return None
     return '%s.%s' % (app_label, codename)

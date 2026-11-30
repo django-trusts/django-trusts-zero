@@ -110,9 +110,10 @@ that is also in the group's global ceiling. It filters Zero's stored
 grants directly and does not call core. It answers only Trust content;
 any other content model returns an empty queryset. A permission for
 another model, an unsaved permission, or a codename Trust does not
-have also returns an empty queryset. The codename and Trust's content
-type are matched in the SQL, on the queryset's database, when the
-queryset is evaluated. Inactive or anonymous users also get an empty
+have also returns an empty queryset, as does a dotted label whose
+app is not Trust's. The codename and Trust's own content type are
+matched in the SQL, on the queryset's database, when the queryset is
+evaluated. The caller's app label is not written into that predicate. Inactive or anonymous users also get an empty
 queryset, and a ``:condition`` suffix is refused. Malformed, unsupported, or unregistered policy fails closed
 on the other surfaces. List filtering for content rows still compiles
 through core ``granted`` by way of ``.authorized``.

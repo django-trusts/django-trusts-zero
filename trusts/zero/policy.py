@@ -33,7 +33,9 @@ def resolve_content_permission(model, perm, using=None):
     Accepts a permission instance, a codename (``read_category``), a bare
     action (``read`` → ``read_<model>``), or a dotted code
     (``app.read_category``). A dotted code keeps its codename exactly as
-    written; only undotted input expands a bare action.
+    written; only undotted input expands a bare action. A dotted app
+    that is not ``model``'s app does not exist for this model: the
+    lookup is not retargeted at ``(requested_app, model_name)``.
 
     Queryset list APIs must reject or compile ``:condition`` suffixes
     before using this helper to resolve the grant. This helper may still
@@ -48,7 +50,11 @@ def resolve_content_permission(model, perm, using=None):
     model_name = model._meta.model_name
     perm = str(perm)
     if '.' in perm:
-        app_label, perm, _cond = parse_perm_code(perm)
+        parsed_app, perm, _cond = parse_perm_code(perm)
+        if parsed_app.lower() != app_label.lower():
+            raise Permission.DoesNotExist(
+                '%s matching query does not exist.' % Permission._meta.object_name
+            )
     else:
         perm = perm.partition(':')[0]
         if '_' not in perm:
