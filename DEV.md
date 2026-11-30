@@ -7,10 +7,9 @@ points at `README.md`, not this file.
 
 ## Current pairing
 
-This tree is `django-trusts-zero==0.12.0.dev0` pairing against the
-django-trusts `1.0.0rc1` candidate
-`471fe70f9c52a5fe0611e8cefaaa65be48b567cb`
-(Core dev 471fe70: string permission checks bind the exact codename, #268).
+This tree is `django-trusts-zero==0.12.0.dev0` pairing against
+django-trusts `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`
+(Core #378 head).
 
 Earlier unpublished Zero snapshots used `2.0.0.dev0` / `dev1` / `dev2`.
 Those values are not a public compatibility line.
@@ -49,7 +48,7 @@ See `docs/source/index.rst` and `migrates.md`.
 
 ## Verification
 
-Pair CI pins django-trusts `471fe70f9c52a5fe0611e8cefaaa65be48b567cb`
+Pair CI pins django-trusts `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`
 only. It checks out that django-trusts candidate and does not install
 `django-trusts-example`. The Zero suite (including `tests/legacy/` historical copies),
 fresh-install, old-path fail-closed, wheel RECORD, and

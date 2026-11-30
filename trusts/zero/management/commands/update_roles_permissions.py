@@ -50,13 +50,13 @@ def update_roles_permissions(verbosity=2, interactive=True, using=DEFAULT_DB_ALI
     # Process added roles
     for rolename in added_rolenames:
         r = Role(name=rolename)
-        r.save()
+        r.save(using=using)
         for p in model_roles[rolename]:
             bulk_add_rolepermissions.append(RolePermission(managed=True, permission=p, role=r))
 
     # Process existing roles
     for rolename in existing_rolenames:
-        r = Role.objects.get(name=rolename)
+        r = Role.objects.using(using).get(name=rolename)
         db_permissions = db_roles[rolename]
         model_permissions = model_roles[rolename]
 
@@ -70,7 +70,7 @@ def update_roles_permissions(verbosity=2, interactive=True, using=DEFAULT_DB_ALI
 
     # Process deleted roles
     for rolename in deleted_rolenames:
-        r = Role.objects.get(name=rolename)
+        r = Role.objects.using(using).get(name=rolename)
         q_del_rolepermissions.append((r, Q(managed=True, role=r)))
         deleted_role_ids.append(r.pk)
 
@@ -82,7 +82,7 @@ def update_roles_permissions(verbosity=2, interactive=True, using=DEFAULT_DB_ALI
 
     # Remove the deleted role permissions
     for r, q in q_del_rolepermissions:
-        qs = RolePermission.objects.filter(q)
+        qs = RolePermission.objects.using(using).filter(q)
         if verbosity >= 2:
             if qs.count() > 0:
                 for rolepermission in qs.all():
@@ -90,7 +90,7 @@ def update_roles_permissions(verbosity=2, interactive=True, using=DEFAULT_DB_ALI
         qs.delete()
 
     # Remove the deleted role
-    qs = Role.objects.filter(pk__in=deleted_role_ids, permissions__isnull=True)
+    qs = Role.objects.using(using).filter(pk__in=deleted_role_ids, permissions__isnull=True)
     if verbosity >= 2:
         if qs.count() > 0:
             for role in qs.all():
@@ -115,6 +115,9 @@ def _process_roles(Permission, ContentType, model_roles, content_klass, roles, u
         # before creating foreign keys to them.
         ctype = ContentType.objects.db_manager(using).get_for_model(content_klass)
 
-        model_roles[rolename].update([Permission.objects.get(content_type=ctype, codename=perm_name)
-                for perm_name in perm_names
+        model_roles[rolename].update([
+            Permission.objects.using(using).get(
+                content_type=ctype, codename=perm_name,
+            )
+            for perm_name in perm_names
         ])
