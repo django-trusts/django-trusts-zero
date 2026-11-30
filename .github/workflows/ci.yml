@@ -10,7 +10,7 @@ permissions:
 
 env:
   # Exact django-trusts / kernel candidate.
-  COMPANION_KERNEL_SHA: 155e626aa902376337cd693739d72a710d9ff2d8
+  COMPANION_KERNEL_SHA: d5050a824b599e7f23a3f0b9998b2dccb6cba6c3
 
 jobs:
   tests:
