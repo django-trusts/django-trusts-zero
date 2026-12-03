@@ -6,7 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.test import TestCase
 
-from trusts.models import AuthorizedQuerySet
+from trusts.models import PermittedQuerySet
 from trusts.zero.models import (
     Content,
     Trust,
@@ -49,7 +49,7 @@ class RegistrationAndCodecTests(TestCase):
         ).save()
 
     def test_content_queryset_is_authorized_queryset_subclass(self):
-        self.assertTrue(issubclass(ContentQuerySet, AuthorizedQuerySet))
+        self.assertTrue(issubclass(ContentQuerySet, PermittedQuerySet))
         self.assertTrue(callable(ContentQuerySet.permitted))
 
     def test_tup_register_on_the_live_policy(self):
@@ -90,19 +90,19 @@ class RegistrationAndCodecTests(TestCase):
         self.assertTrue(user.has_perm('trusts.change_trust', child))
         self.assertFalse(user.has_perm('trusts.change_trust', isolated))
         self.assertFalse(other.has_perm('trusts.change_trust', child))
-        permitted = list(Trust.objects.permitted('change', user))
+        permitted = list(Trust.objects.permitted(user, 'change'))
         self.assertIn(child, permitted)
         self.assertNotIn(isolated, permitted)
 
     def test_inactive_and_anonymous_are_empty(self):
         self.user.is_active = False
         self.user.save()
-        self.assertEqual(list(Trust.objects.permitted('change', self.user)), [])
+        self.assertEqual(list(Trust.objects.permitted(self.user, 'change')), [])
         class Anon(object):
             is_anonymous = True
             is_authenticated = False
             is_active = False
-        self.assertEqual(list(Trust.objects.permitted('change', Anon())), [])
+        self.assertEqual(list(Trust.objects.permitted(Anon(), 'change')), [])
 
     def test_get_permission_and_manager_surfaces(self):
         perm = Trust.objects.get_permission('change')
@@ -139,7 +139,7 @@ class RegistrationAndCodecTests(TestCase):
     def test_trust_own_condition_compiles_on_permitted(self):
         # Trust-as-content is the parent hop: a TUP on org authorizes child
         # Trust rows, not the org identity row.
-        permitted = list(Trust.objects.permitted('change:own', self.user))
+        permitted = list(Trust.objects.permitted(self.user, 'change:own'))
         self.assertIn(self.child, permitted)
         self.assertNotIn(self.isolated, permitted)
 
@@ -152,11 +152,11 @@ class RegistrationAndCodecTests(TestCase):
         TrustUserPermission(
             trust=self.org, entity=self.user, permission=read,
         ).save()
-        permitted = list(Ticket.objects.permitted('read:own', self.user))
+        permitted = list(Ticket.objects.permitted(self.user, 'read:own'))
         self.assertIn(ticket, permitted)
         self.assertNotIn(other_ticket, permitted)
         self.assertEqual(
-            list(Ticket.objects.permitted('read:nope', self.user)),
+            list(Ticket.objects.permitted(self.user, 'read:nope')),
             [],
         )
 
@@ -175,7 +175,7 @@ class RegistrationAndCodecTests(TestCase):
         code = 'trusts_zero_tests.read_category:spy'
         self.assertTrue(user.has_perm(code, cat))
         self.assertFalse(user.has_perm(code, other))
-        permitted = set(Category.objects.permitted('read:spy', user))
+        permitted = set(Category.objects.permitted(user, 'read:spy'))
         self.assertIn(cat, permitted)
         self.assertNotIn(other, permitted)
         self.assertEqual(len(category_spy.calls), before)
@@ -192,7 +192,7 @@ class RegistrationAndCodecTests(TestCase):
         TrustGroupPermission.objects.create(trustgroup=tg, permission=self.change)
         user = User.objects.get(pk=self.user.pk)
         self.assertTrue(user.has_perm('trusts.change_trust', other_child))
-        permitted = list(Trust.objects.permitted('change', user))
+        permitted = list(Trust.objects.permitted(user, 'change'))
         self.assertIn(other_child, permitted)
 
     def test_trustgrouppermission_save_rejects_outside_ceiling(self):

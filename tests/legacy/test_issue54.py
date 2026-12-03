@@ -21,7 +21,8 @@ from tests.legacy.helpers import enable_local_group_grant, get_or_create_root_us
 from tests.models import Category, Organization
 from trusts.apps import TrustsConfigMixin
 from trusts.decorators import filter_by_permitted_content
-from trusts.models import AuthorizedManagerMixin, AuthorizedQuerySet
+import trusts.models as models_mod
+from trusts.models import PermittedQuerySet
 from trusts.zero.models import Trust, TrustUserPermission
 from trusts.zero.query import ContentQuerySet
 
@@ -38,7 +39,7 @@ def _perm(model, codename):
 
 
 def _authorized(model, user, permission, extra_q=None):
-    return AuthorizedQuerySet(model).authorized(user, permission, extra_q=extra_q)
+    return PermittedQuerySet(model).permitted(user, permission, extra_q=extra_q)
 
 
 class _UsersMixin(object):
@@ -107,17 +108,16 @@ class LegacyMatrixBPairTest(TestCase):
 
 
 class AuthorizedQuerySetSurfaceTest(SimpleTestCase):
-    def test_no_permitted_or_get_permission_on_generic_surface(self):
-        self.assertFalse(hasattr(AuthorizedQuerySet, 'permitted'))
-        self.assertFalse(hasattr(AuthorizedQuerySet, 'get_permission'))
-        self.assertFalse(hasattr(AuthorizedManagerMixin, 'permitted'))
-        self.assertFalse(hasattr(AuthorizedManagerMixin, 'get_permission'))
+    def test_folded_surface_is_one_content_method(self):
+        self.assertFalse(hasattr(models_mod, 'AuthorizedQuerySet'))
+        self.assertFalse(hasattr(models_mod, 'AuthorizedManager'))
+        self.assertFalse(hasattr(models_mod, 'AuthorizedManagerMixin'))
+        self.assertTrue(hasattr(PermittedQuerySet, 'permitted'))
+        self.assertFalse(hasattr(PermittedQuerySet, 'authorized'))
+        self.assertFalse(hasattr(PermittedQuerySet, 'get_permission'))
         self.assertTrue(issubclass(ContentQuerySet, QuerySet))
-        self.assertTrue(issubclass(ContentQuerySet, AuthorizedQuerySet))
+        self.assertTrue(issubclass(ContentQuerySet, PermittedQuerySet))
         self.assertTrue(hasattr(ContentQuerySet, 'permitted'))
-        self.assertTrue(hasattr(AuthorizedManagerMixin, 'authorized'))
-        self.assertFalse(hasattr(AuthorizedManagerMixin, 'permitted'))
-        self.assertFalse(hasattr(AuthorizedManagerMixin, 'get_permission'))
 
 
 class AuthorizedQuerySetLiveTest(_UsersMixin, TestCase):
@@ -137,21 +137,24 @@ class AuthorizedQuerySetLiveTest(_UsersMixin, TestCase):
         enable_local_group_grant(self.trust_a, self.carol_group, self.read)
         self._reload()
 
-    def test_wrong_permission_type_is_zero_sql_empty(self):
-        qs = AuthorizedQuerySet(Category)
+    def test_malformed_permission_is_zero_sql_empty(self):
+        qs = PermittedQuerySet(Category)
         with patch.object(Category.objects, 'get_permission') as get_perm:
             with self.assertNumQueries(0):
                 for permission in (
                     'read_category',
-                    'trusts_zero_tests.read_category',
                     'read_category:own',
                     None,
                 ):
                     self.assertEqual(
-                        list(qs.authorized(self.alice, permission)),
+                        list(qs.permitted(self.alice, permission)),
                         [],
                     )
         get_perm.assert_not_called()
+        dotted = qs.permitted(self.alice, 'trusts_zero_tests.read_category')
+        self.assertIsNone(dotted._result_cache)
+        with self.assertNumQueries(1):
+            self.assertEqual(_pks(dotted), {self.cat_a.pk})
 
     def test_instance_filter_matches_trustee_and_group_and_stays_lazy(self):
         qs = _authorized(Category, self.alice, self.read)
@@ -174,7 +177,7 @@ class AuthorizedQuerySetLiveTest(_UsersMixin, TestCase):
         self._reload()
         with patch.object(Category.objects, 'get_permission') as get_perm:
             pks = _pks(_authorized(Category, self.alice, self.read))
-            inactive_pks = _pks(AuthorizedQuerySet(Category).authorized(
+            inactive_pks = _pks(PermittedQuerySet(Category).permitted(
                 self.alice, self.read, skip_is_active=True,
             ))
         get_perm.assert_not_called()
@@ -206,7 +209,7 @@ class AuthorizedQuerySetLiveTest(_UsersMixin, TestCase):
     def test_anonymous_is_denied_and_invalid_user_is_empty_without_codec(self):
         with self.assertNumQueries(0):
             for include_inactive in (False, True):
-                rows = AuthorizedQuerySet(Category).authorized(
+                rows = PermittedQuerySet(Category).permitted(
                     AnonymousUser(), self.read,
                     skip_is_active=include_inactive,
                 )

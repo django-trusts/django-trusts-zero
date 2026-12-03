@@ -55,7 +55,7 @@ class ZeroSourceLayoutTests(SimpleTestCase):
                     # trusts.models is Core's public queryset module.
                     # Product model classes stay in trusts.zero.models.
                     allowed = stripped.startswith(
-                        'from trusts.models import AuthorizedQuerySet'
+                        'from trusts.models import PermittedQuerySet'
                     )
                     if not allowed:
                         offenders.append(
@@ -64,8 +64,9 @@ class ZeroSourceLayoutTests(SimpleTestCase):
         self.assertEqual(offenders, [])
 
     def test_zero_does_not_copy_generic_authorization_control_flow(self):
-        """No local granted/compose/filter_authorized. Compiler lives in backends."""
+        """No local permission_q/granted/compose/filter_authorized. Compiler lives in backends."""
         banned = (
+            'def permission_q(',
             'def granted(',
             'def compose(',
             'def filter_authorized(',
@@ -126,13 +127,13 @@ class ZeroPublishMetadataTests(SimpleTestCase):
     def test_pyproject_requires_final_core_floor(self):
         text = (ROOT / 'pyproject.toml').read_text()
         self.assertIn('name = "django-trusts-zero"', text)
-        self.assertIn('version = "0.12.0.dev0"', text)
-        self.assertIn('"django-trusts>=1.0.0rc1,<2"', text)
+        self.assertIn('version = "1.1.0b1"', text)
+        self.assertIn('"django-trusts>=1.1.0b1,<2"', text)
         self.assertIn('"Django>=6.1,<6.2"', text)
         self.assertIn('readme = "README.md"', text)
         self.assertNotIn('readme = "DEV.md"', text)
         self.assertIn('license = "BSD-2-Clause"', text)
-        companion = 'd5050a824b599e7f23a3f0b9998b2dccb6cba6c3'
+        companion = 'ba3f927ade65904b38039331e1225da8eb4e8696'
         stale_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
         stale_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
         stale_r5b = '91e1fb690e14a88626ff3c1c05b137da96c6b254'

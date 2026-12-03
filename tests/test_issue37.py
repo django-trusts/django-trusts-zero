@@ -23,7 +23,7 @@ from tests.models import Category
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_PIN = 'd5050a824b599e7f23a3f0b9998b2dccb6cba6c3'
+CORE_PIN = 'ba3f927ade65904b38039331e1225da8eb4e8696'
 STALE_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
 STALE_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
 STALE_R5B = '91e1fb690e14a88626ff3c1c05b137da96c6b254'
@@ -187,7 +187,7 @@ class PublicRegisterAuthorizationTests(TestCase):
         self.assertTrue(self.user.has_perm(self.code, self.category))
         self.assertIn(
             self.category.pk,
-            Category.objects.permitted('read', self.user).values_list(
+            Category.objects.permitted(self.user, 'read').values_list(
                 'pk', flat=True,
             ),
         )
@@ -197,7 +197,7 @@ class PublicRegisterAuthorizationTests(TestCase):
         self.assertFalse(self.user.has_perm(self.code, self.category))
         self.assertNotIn(
             self.category.pk,
-            Category.objects.permitted('read', self.user).values_list(
+            Category.objects.permitted(self.user, 'read').values_list(
                 'pk', flat=True,
             ),
         )
@@ -251,7 +251,7 @@ class PublicRegisterAuthorizationTests(TestCase):
         self._reload()
         self.assertFalse(self.user.has_perm(self.code, self.category))
         self.assertFalse(
-            Category.objects.permitted('read', self.user).exists()
+            Category.objects.permitted(self.user, 'read').exists()
         )
 
     def test_removing_direct_group_ceiling_denies_with_local_grant(self):

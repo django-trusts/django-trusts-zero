@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 env:
-  # Exact django-trusts / kernel candidate.
-  COMPANION_KERNEL_SHA: d5050a824b599e7f23a3f0b9998b2dccb6cba6c3
+  # django-trusts dev merge of #379.
+  COMPANION_KERNEL_SHA: ba3f927ade65904b38039331e1225da8eb4e8696
 
 jobs:
   tests:
@@ -39,7 +39,8 @@ jobs:
         python -m pip install --upgrade pip
         python -m pip install "Django>=6.1,<6.2" coverage virtualenv
         python -m pip install -e .deps/django-trusts --config-settings editable_mode=compat
-        python -m pip install -e . --config-settings editable_mode=compat
+        # #379 is still 1.0.0rc1. Keep that checkout; the 1.1.0b1 floor stays in metadata.
+        python -m pip install -e . --config-settings editable_mode=compat --no-deps
     - name: Zero tests (no core AppConfig)
       run: |
         coverage run -m tests.runtests
@@ -84,7 +85,8 @@ jobs:
         python -m pip install --upgrade pip
         python -m pip install "Django>=6.1,<6.2" coverage
         python -m pip install -e .deps/django-trusts --config-settings editable_mode=compat
-        python -m pip install -e . --config-settings editable_mode=compat
+        # #379 is still 1.0.0rc1. Keep that checkout; the 1.1.0b1 floor stays in metadata.
+        python -m pip install -e . --config-settings editable_mode=compat --no-deps
         coverage run -m tests.runtests
         python scripts/verify-fresh-install.py
         python scripts/verify-old-backend-path.py

@@ -1,6 +1,6 @@
 """Zero-owned legacy request decorator family (Core #191 Zero leg).
 
-Exercises the public ``trusts.zero.decorators`` surface through the
+Exercises the public ``trusts.zero.decorators`` API through the
 decorator and request/view entry path. Does not create private-helper
 contracts.
 """

@@ -54,11 +54,11 @@ class OnePathPermittedTest(TestCase):
 
     def test_category_ticket_trust_object_results(self):
         self.assertEqual(
-            _pks(Category.objects.permitted(self.change_code, self.alice)),
+            _pks(Category.objects.permitted(self.alice, self.change_code)),
             {self.cat_a.pk},
         )
         self.assertEqual(
-            _pks(Category.objects.permitted(self.change_code, self.carol)),
+            _pks(Category.objects.permitted(self.carol, self.change_code)),
             {self.cat_a.pk},
         )
         organization = Organization.objects.create(name='Org', manager=self.alice)
@@ -75,7 +75,7 @@ class OnePathPermittedTest(TestCase):
         self.assertIn(
             ticket.pk,
             _pks(Ticket.objects.permitted(
-                'trusts_zero_tests.change_ticket', self.alice,
+                self.alice, 'trusts_zero_tests.change_ticket',
             )),
         )
         child = Trust(settlor=self.alice, trust=self.trust_a, title='Child A')
@@ -88,7 +88,7 @@ class OnePathPermittedTest(TestCase):
         self.alice = User.objects.get(pk=self.alice.pk)
         self.assertIn(
             child.pk,
-            _pks(Trust.objects.permitted('trusts.change_trust', self.alice)),
+            _pks(Trust.objects.permitted(self.alice, 'trusts.change_trust')),
         )
 
 
@@ -120,7 +120,7 @@ class TrusteeAndGroupAggregateTest(TestCase):
 
     def test_grant_through_neither(self):
         self.assertFalse(
-            Category.objects.permitted(self.change_code, self.alice).exists()
+            Category.objects.permitted(self.alice, self.change_code).exists()
         )
 
     def test_aggregate_ors_trustee_and_group_in_one_statement(self):
@@ -132,13 +132,13 @@ class TrusteeAndGroupAggregateTest(TestCase):
         self.change.group_set.add(alice_group)
         enable_local_group_grant(self.trust_b, alice_group, self.change)
         self._reload()
-        permitted = Category.objects.permitted(self.change_code, self.alice)
+        permitted = Category.objects.permitted(self.alice, self.change_code)
         self.assertIsInstance(permitted, QuerySet)
         self.assertIsNone(permitted._result_cache)
         with self.assertNumQueries(1):
             self.assertEqual(_pks(permitted), {self.cat_a.pk, self.cat_b.pk})
         page = Category.objects.permitted(
-            self.change_code, self.alice,
+            self.alice, self.change_code,
         ).order_by('pk')[:1]
         self.assertIsNone(page._result_cache)
         with self.assertNumQueries(1):
@@ -152,7 +152,7 @@ class TrusteeAndGroupAggregateTest(TestCase):
         self.change.group_set.remove(self.carol_group)
         self._reload()
         self.assertFalse(
-            Category.objects.permitted(self.change_code, self.carol).exists()
+            Category.objects.permitted(self.carol, self.change_code).exists()
         )
 
     def test_different_terminals_stay_on_their_permissions(self):
@@ -169,10 +169,10 @@ class TrusteeAndGroupAggregateTest(TestCase):
         ).save()
         self._reload()
         self.assertEqual(
-            _pks(Category.objects.permitted(self.change_code, self.alice)),
+            _pks(Category.objects.permitted(self.alice, self.change_code)),
             {self.cat_a.pk},
         )
         self.assertEqual(
-            _pks(Ticket.objects.permitted(self.ticket_code, self.alice)),
+            _pks(Ticket.objects.permitted(self.alice, self.ticket_code)),
             {ticket.pk},
         )

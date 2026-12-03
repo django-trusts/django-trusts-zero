@@ -37,7 +37,7 @@ class ZeroSmokeTests(TestCase):
         self.assertTrue(user.has_perm('trusts.change_trust', child))
         self.assertFalse(user.has_perm('trusts.change_trust', isolated_child))
         self.assertFalse(other.has_perm('trusts.change_trust', child))
-        permitted = list(Trust.objects.permitted('change', user))
+        permitted = list(Trust.objects.permitted(user, 'change'))
         self.assertIn(child, permitted)
         self.assertNotIn(isolated_child, permitted)
 

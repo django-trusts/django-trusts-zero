@@ -116,7 +116,7 @@ class CategoryPermittedTest(TestCase):
         }
 
     def test_alice_tup_grants_sibling_categories_on_trust_a_not_b(self):
-        qs = Category.objects.permitted(self.change_code, self.alice)
+        qs = Category.objects.permitted(self.alice, self.change_code)
         self.assertEqual(_pks(qs), {self.cat_a1.pk, self.cat_a2.pk})
         self.assertTrue(self.alice.has_perm(self.change_code, self.cat_a1))
         self.assertTrue(self.alice.has_perm(self.change_code, self.cat_a2))
@@ -124,11 +124,11 @@ class CategoryPermittedTest(TestCase):
 
     def test_bob_without_tup_is_denied(self):
         self.assertFalse(self.bob.has_perm(self.change_code, self.cat_a1))
-        self.assertFalse(Category.objects.permitted(self.change_code, self.bob).exists())
+        self.assertFalse(Category.objects.permitted(self.bob, self.change_code).exists())
 
     def test_wrong_permission_is_denied(self):
         self.assertFalse(self.alice.has_perm(self.add_code, self.cat_a1))
-        self.assertFalse(Category.objects.permitted(self.add_code, self.alice).exists())
+        self.assertFalse(Category.objects.permitted(self.alice, self.add_code).exists())
 
     def test_carol_group_only_grant_is_not_erased_by_trustee_branch(self):
         self.assertFalse(
@@ -138,7 +138,7 @@ class CategoryPermittedTest(TestCase):
         self.assertTrue(self.carol.has_perm(self.change_code, self.cat_a2))
         self.assertFalse(self.carol.has_perm(self.change_code, self.cat_b))
         self.assertEqual(
-            _pks(Category.objects.permitted(self.change_code, self.carol)),
+            _pks(Category.objects.permitted(self.carol, self.change_code)),
             {self.cat_a1.pk, self.cat_a2.pk},
         )
 
@@ -150,19 +150,19 @@ class CategoryPermittedTest(TestCase):
             (self.alice, self.add_code),
         ):
             self.assertEqual(
-                _pks(Category.objects.permitted(perm, user)),
+                _pks(Category.objects.permitted(user, perm)),
                 self._direct_pks(perm, user),
                 (user.username, perm),
             )
 
     def test_permitted_is_lazy_paginated_and_one_query(self):
-        qs = Category.objects.permitted(self.change_code, self.alice)
+        qs = Category.objects.permitted(self.alice, self.change_code)
         self.assertIsInstance(qs, QuerySet)
         self.assertIsNone(qs._result_cache)
         with self.assertNumQueries(1):
             self.assertEqual(_pks(qs), {self.cat_a1.pk, self.cat_a2.pk})
         page = Category.objects.permitted(
-            self.change_code, self.alice,
+            self.alice, self.change_code,
         ).order_by('pk')[:1]
         self.assertIsNone(page._result_cache)
         with self.assertNumQueries(1):
@@ -175,10 +175,10 @@ class CategoryPermittedTest(TestCase):
         self.assertTrue(trust_rows(Category, backend=TEST_BACKEND))
         self.assertFalse(self.alice.has_perm(self.change_code, self.cat_a1))
         self.assertFalse(
-            Category.objects.permitted(self.change_code, self.alice).exists()
+            Category.objects.permitted(self.alice, self.change_code).exists()
         )
         self.assertEqual(
-            _pks(Category.objects.permitted(self.change_code, self.carol)),
+            _pks(Category.objects.permitted(self.carol, self.change_code)),
             {self.cat_a1.pk, self.cat_a2.pk},
         )
 
@@ -188,8 +188,8 @@ class CategoryPermittedTest(TestCase):
         self.assertFalse(self.alice.has_perm(conditioned, self.cat_a2))
         self.assertTrue(self.carol.has_perm(conditioned, self.cat_a1))
         self.assertFalse(self.carol.has_perm(conditioned, self.cat_a2))
-        alice_pks = _pks(Category.objects.permitted(conditioned, self.alice))
-        carol_pks = _pks(Category.objects.permitted(conditioned, self.carol))
+        alice_pks = _pks(Category.objects.permitted(self.alice, conditioned))
+        carol_pks = _pks(Category.objects.permitted(self.carol, conditioned))
         self.assertEqual(alice_pks, {self.cat_a1.pk})
         self.assertEqual(carol_pks, {self.cat_a1.pk})
         direct = {
@@ -203,11 +203,11 @@ class CategoryPermittedTest(TestCase):
         self.alice.save()
         self._reload()
         self.assertFalse(
-            Category.objects.permitted(self.change_code, self.alice).exists()
+            Category.objects.permitted(self.alice, self.change_code).exists()
         )
         self.assertFalse(self.alice.has_perm(self.change_code, self.cat_a1))
         self.assertFalse(
-            Category.objects.permitted(self.change_code, AnonymousUser()).exists()
+            Category.objects.permitted(AnonymousUser(), self.change_code).exists()
         )
 
     def test_ready_again_keeps_the_policy(self):

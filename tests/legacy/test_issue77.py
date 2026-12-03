@@ -97,11 +97,11 @@ class OnePathAuthorizationTest(_UsersMixin, TestCase):
         self.assertTrue(self.carol.has_perm(self.change_code, qs))
         self.assertFalse(self.carol.has_perm(self.change_code, self.cat_b))
         self.assertEqual(
-            _pks(Category.objects.permitted(self.change_code, self.alice)),
+            _pks(Category.objects.permitted(self.alice, self.change_code)),
             {self.cat_a1.pk, self.cat_a2.pk},
         )
         self.assertEqual(
-            _pks(Category.objects.permitted(self.change_code, self.carol)),
+            _pks(Category.objects.permitted(self.carol, self.change_code)),
             {self.cat_a1.pk, self.cat_a2.pk},
         )
 
@@ -136,11 +136,11 @@ class OnePathAuthorizationTest(_UsersMixin, TestCase):
         self.assertFalse(self.bob.has_perm(ticket_code, ticket))
         self.assertIn(
             ticket.pk,
-            _pks(Ticket.objects.permitted(ticket_code, self.alice)),
+            _pks(Ticket.objects.permitted(self.alice, ticket_code)),
         )
         self.assertIn(
             child.pk,
-            _pks(Trust.objects.permitted('trusts.change_trust', self.alice)),
+            _pks(Trust.objects.permitted(self.alice, 'trusts.change_trust')),
         )
 
     def test_inactive_and_anonymous_denied(self):
@@ -209,13 +209,13 @@ class OnePathAuthorizationTest(_UsersMixin, TestCase):
         with self.assertNumQueries(2):
             backend.has_perm(self.alice, self.change_code, qs)
             backend.has_perm(self.alice, self.add_code, qs)
-        permitted = Category.objects.permitted(self.change_code, self.alice)
+        permitted = Category.objects.permitted(self.alice, self.change_code)
         self.assertIsInstance(permitted, QuerySet)
         self.assertIsNone(permitted._result_cache)
         with self.assertNumQueries(1):
             self.assertEqual(_pks(permitted), {self.cat_a1.pk, self.cat_a2.pk})
         page = Category.objects.permitted(
-            self.change_code, self.alice,
+            self.alice, self.change_code,
         ).order_by('pk')[:1]
         with self.assertNumQueries(1):
             self.assertEqual(list(page), [self.cat_a1])
@@ -234,7 +234,7 @@ class OnePathAuthorizationTest(_UsersMixin, TestCase):
         self.alice._perm_cache = set()
         self.assertTrue(self.alice.has_perm(self.change_code, self.cat_a1))
         self.assertEqual(
-            _pks(Category.objects.permitted(self.change_code, self.alice)),
+            _pks(Category.objects.permitted(self.alice, self.change_code)),
             {self.cat_a1.pk, self.cat_a2.pk},
         )
 
@@ -246,7 +246,7 @@ class OnePathAuthorizationTest(_UsersMixin, TestCase):
         self.alice._perm_cache = {self.change_code}
         self.assertFalse(self.alice.has_perm(self.change_code, self.cat_a1))
         self.assertFalse(
-            Category.objects.permitted(self.change_code, self.alice).exists()
+            Category.objects.permitted(self.alice, self.change_code).exists()
         )
         self.assertNotIn(
             self.alice.pk,
@@ -283,7 +283,7 @@ class TrusteeAndGroupCoverageTest(_UsersMixin, TestCase):
         self.assertTrue(self.alice.has_perm(self.change_code, qs))
         self.assertTrue(self.alice.has_perms((self.change_code,), qs))
         self.assertIn(self.change_code, self.alice.get_all_permissions(qs))
-        permitted = Category.objects.permitted(self.change_code, self.alice)
+        permitted = Category.objects.permitted(self.alice, self.change_code)
         with self.assertNumQueries(1):
             self.assertEqual(_pks(permitted), {self.cat_a.pk, self.cat_b.pk})
 
@@ -298,7 +298,7 @@ class TrusteeAndGroupCoverageTest(_UsersMixin, TestCase):
         self.assertFalse(self.alice.has_perm(self.change_code, self.cat_b))
         self.assertFalse(self.alice.has_perm(self.change_code, qs))
         self.assertFalse(
-            Category.objects.permitted(self.change_code, self.alice).exists()
+            Category.objects.permitted(self.alice, self.change_code).exists()
         )
 
 
@@ -389,7 +389,7 @@ class BuilderOnceParityTest(_UsersMixin, TestCase):
         self.assertTrue(self.alice.has_perm(self.code, only))
         self.assertFalse(self.alice.has_perm(self.code, both))
         permitted = set(
-            Category.objects.permitted(self.code, self.alice).values_list(
+            Category.objects.permitted(self.alice, self.code).values_list(
                 'pk', flat=True,
             )
         )

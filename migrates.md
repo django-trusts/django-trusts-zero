@@ -1,4 +1,4 @@
-# migrates.md — django-trusts-zero 0.12.0.dev0
+# migrates.md — django-trusts-zero 1.1.0b1
 
 This file is the **executable 0.x → Zero route**. Stored schema and
 authorization **data** stay compatible. Public **imports and settings**
@@ -9,7 +9,7 @@ Unrelated to Zero Trust network architecture.
 Do **not** install a core Django app, call `kernel_config()`, list
 `trusts.backends.TrustModelBackend`, or plan a later `dev4` cleanup.
 Those surfaces are gone on the supported core library. The core floor
-is `django-trusts>=1.0.0rc1,<2`. Do not follow a companion-SHA
+is `django-trusts>=1.1.0b1,<2`. Do not follow a companion-SHA
 staircase.
 
 ## Audience
@@ -44,7 +44,7 @@ Execute in this order. Fail closed at each step.
 
 ## Package / settings / AppConfig / backend
 
-| Surface | Old (django-trusts 0.x) | New (`django-trusts-zero==0.12.0.dev0`) |
+| Surface | Old (django-trusts 0.x) | New (`django-trusts-zero==1.1.0b1`) |
 | --- | --- | --- |
 | Distribution | `django-trusts` (library + concrete models) | `django-trusts` (library) + `django-trusts-zero` |
 | `INSTALLED_APPS` | `'trusts'` | **`'trusts.zero.apps.ZeroConfig'` only**. Do not add `'trusts'`. |
@@ -67,7 +67,7 @@ Execute in this order. Fail closed at each step.
 | `AUTHENTICATION_BACKENDS = ['trusts.backends.TrustModelBackend']` | **`ImproperlyConfigured`** naming `trusts.zero.backends.TrustModelBackend`. No forwarding. |
 | Both backend paths listed | **`ImproperlyConfigured`** (old path is not Zero identity) |
 | Canonical path missing | **`ImproperlyConfigured`** from `ZeroConfig.ready()` |
-| django-trusts below `1.0.0rc1` | **Metadata refuse** (`Requires-Dist: django-trusts>=1.0.0rc1,<2`) and **startup belt** `ImproperlyConfigured` if `TrustsImplementationConfig` is missing |
+| django-trusts below `1.1.0b1` | **Metadata refuse** (`Requires-Dist: django-trusts>=1.1.0b1,<2`) and **startup belt** `ImproperlyConfigured` if `TrustsImplementationConfig` is missing |
 
 Do **not** add transparent core-path forwarding or make the old backend
 path succeed.
@@ -91,10 +91,11 @@ labels, permissions, and `COUNT(*)` on every Trusts table stay the same.
 Register a **builder**. Core invokes it once with symbolic `(u, p, o)`,
 stores IR, and never calls it during `has_perm` or `.permitted()`.
 
-Production must **not** import `trusts.conditions._ir` or call
-`set_condition_lookup`. `ZeroConfig` donates TUP / TGP and Meta
-conditions through the configured-backend API only. Core self-binds the
-private store adapter at construct.
+Production must **not** import the removed `trusts.conditions` package,
+dead `trusts.core` paths, or call deleted `set_condition_lookup`.
+`ZeroConfig` donates TUP / TGP and named filters through the
+configured-backend API only. Core self-binds the private store adapter at
+construct.
 
 ```python
 from receipts.backends import ReceiptBackend
@@ -111,9 +112,11 @@ registry.add_named_filter(
 
 Unchanged public call sites: `User.has_perm`,
 `ContentQuerySet.permitted(perm, user)`,
-`Trust.objects.filter_by_user_content_perm` (still refuses `:condition`),
-`Meta.permission_conditions` / `content_permission_conditions` names,
-`Trust:own` authorization meaning (`u == o.settlor`).
+`Trust.objects.filter_by_user_content_perm` (still refuses `:condition`
+with ``PermissionConditionError``),
+named filters via ``registry.add_named_filter``,
+``Trust:own`` via a builder such as
+``trusts.zero.registration.trust_settlor_owns``.
 
 | Situation | Do this |
 | --- | --- |
@@ -130,25 +133,30 @@ Deleted Zero model static methods — no forwarding alias on `Content` or
 | Removed | Replacement |
 | --- | --- |
 | `Content.register_permission_condition` | `registry.add_named_filter(..., predicate=...)` |
-| `Content.register_content` | `donate_content_permission_conditions` / `donate_installed_permission_conditions` |
-| `Content.get_permission_condition_record` | Core-internal `backend.registry.get_permission_condition_record` |
-| `Content.get_permission_condition_func` | Deleted. Records are IR-only (`record.expr`) |
-| `Content.iter_permission_conditions` | Core-internal `backend.registry.iter_permission_conditions` or `trusts.checks.iter_live_permission_conditions` |
-| `Content._conditions` | Per-backend `TrustsRegistry.conditions` |
-| `Junction.register_junction` | `donate_junction_content_permission_conditions` |
+| `Content.register_content` | `register_zero_content(registry, Model)` plus `registry.add_named_filter` for V1 names |
+| `Content.get_permission_condition_record` | **Deleted.** Application code must not introspect stored named-filter records. Register with `registry.add_named_filter` only. |
+| `Content.get_permission_condition_func` | **Deleted.** Builders run once at registration; stored named filters are IR inside the catalog. No public callable on records for application code. |
+| `Content.iter_permission_conditions` | **Deleted.** No public iterator over stored filters. Audit what you registered in your own code or use `build_lockfile(backend=...)` for a backend snapshot. |
+| `Content._conditions` | **Deleted.** No `.conditions` bag on models. Named filters live in the catalog built from `register` / `add_named_filter`. |
+| `Junction.register_junction` | `register_zero_relations(registry)` |
 | `from trusts.conditions import condition_refs` in production / Meta | Builder `lambda u, p, o: ...` or a named `def` |
 | `backend.register_relationship(...)` / `backend.register_permission_condition(...)` | `registry.register(trust=..., condition=lambda t: ...)` / `registry.add_named_filter(..., predicate=...)` |
 
-`PermissionConditionNotQueryable` is imported from `trusts.conditions`
-only. There is no `trusts.zero.models` alias.
+Arbitrary ``:condition`` on create-under-trust list APIs raises
+``PermissionConditionError`` from ``trusts.errors`` (Zero's
+``trusts.zero.policy.reject_queryable_condition``). The removed
+``PermissionConditionNotQueryable`` and ``trusts.conditions`` package
+are not importable. There is no ``trusts.zero.models`` alias.
 
 Hosts that previously donated only TUP and relied on
-`HistoricalGroupQueryCompiler` must call
-`register_zero_content(Backend().get_registry(), Model)` (TUP, explicit `auth.Group`,
-and the role ceiling) for each terminal. `register_zero_relations`
-still donates Trust-as-content only. `HistoricalGroupQueryCompiler`
-is removed; use core `PlanQueryCompiler`. Do not infer a Django group
-from a many-to-many user path.
+``HistoricalGroupQueryCompiler`` must call
+``register_zero_content(Backend().get_registry(), Model)`` (TUP, explicit
+``auth.Group``, and the role ceiling) for each terminal.
+``register_zero_relations`` still donates Trust-as-content only.
+``HistoricalGroupQueryCompiler`` is removed. Zero's ``TrustModelBackend``
+uses Core's plan compiler internally; application code must **not**
+import ``PlanQueryCompiler``. Do not infer a Django group from a
+many-to-many user path.
 
 ## Relation helpers (backend.register)
 
@@ -298,7 +306,7 @@ from trusts.zero.decorators import P, R, K, G, O, permission_required
 ```
 
 Behavior is unchanged. Do not replace this family with Core
-`authorization_required` on the 0.x → Zero route.
+`permission_required` on the 0.x → Zero route.
 
 `create_trust_root` creates the self-referential root when missing.
 `grandfather_trust_group_permissions` is `--dry-run` by default; pass
@@ -316,13 +324,11 @@ to live on that module moved:
 
 ```python
 from trusts.zero.registration import (
-    donate_content_permission_conditions,
-    donate_installed_permission_conditions,
-    donate_junction_content_permission_conditions,
     register_zero_content,
     register_zero_direct,
     register_zero_group,
     register_zero_relations,
+    trust_settlor_owns,
 )
 from trusts.zero.query import (
     ContentQuerySet, ContentManager, TrustManager,
@@ -335,18 +341,20 @@ from trusts.zero.policy import (
     resolve_content_permission,
 )
 from trusts.errors import PermissionConditionError
-from trusts.core import PlanQueryCompiler
 ```
 
 Zero-only `Meta` option names (`roles`, `content_roles`,
-`content_permission_conditions`, `auto_modeladmin`) are registered when
-`trusts.zero.apps` is imported, not in `ZeroConfig.ready()` and not by
-importing `trusts.zero.models`. Generic `permission_conditions` is
-registered by core `trusts.conditions`.
+`auto_modeladmin`) are registered when `trusts.zero.apps` is imported
+via `trusts.zero.options.register_zero_meta_option_names()`. They are not
+registered in `ZeroConfig.ready()` or by importing `trusts.zero.models`.
+``permission_conditions`` and ``content_permission_conditions`` are not
+Meta options on this cut; register V1 names with
+``registry.add_named_filter(..., predicate=...)``.
 
 `has_trust_row_perm` uses `Trust.objects.filter_by_user_content_perm`,
 which filters Trust rows directly over Zero's stored trustee and
-TrustGroup grants. It does not call core scope machinery.
+TrustGroup grants. It does not call core scope machinery. There is no
+deleted ``trust_grant_q`` fallback.
 
 ## Write conveniences (direct ORM)
 
@@ -455,11 +463,11 @@ Then:
 - [ ] Move settings constants used by migrations/commands to `trusts.zero`.
 - [ ] Delete any `kernel_config()` or core `AppConfig` usage. Those names are not on the supported core library.
 - [ ] Convert Meta / explicit condition registrations to builders. Call `registry.add_named_filter(..., predicate=...)` on `Backend().get_registry()` at the end of `models.py`, before the catalog is built.
-- [ ] Search production for `trusts.conditions._ir` and `set_condition_lookup`. Do not import or bind them. Tests that inject a fake or unbind may keep the call.
+- [ ] Search production for removed `trusts.conditions`, dead `trusts.core` imports, and deleted `set_condition_lookup`. Do not import or bind them. Tests that inject a fake or unbind may keep the call.
 - [ ] Remove `TRUSTS_ALLOW_LEGACY_PERMISSION_CALLBACKS`, `legacy_permission_callbacks_allowed`, `condition_refs`, `trusts.E002`, and `trusts.W001`. A leftover `True` setting is `trusts.E007`.
 - [ ] Retarget `include('trusts.urls')` to `include('trusts.zero.urls')`. Move template overrides to `trusts_zero/team_{detail,form}.html`.
 - [ ] Retarget views, admin, authorization helpers, and management-command imports to `trusts.zero.*`.
-- [ ] Replace `from trusts.decorators import P, R, K, G, O, permission_required` with `from trusts.zero.decorators import P, R, K, G, O, permission_required`. Do not switch this family to Core `authorization_required` as part of the 0.x → Zero route.
+- [ ] Replace `from trusts.decorators import P, R, K, G, O, permission_required` with `from trusts.zero.decorators import P, R, K, G, O, permission_required`. Do not switch this family to Core `permission_required` as part of the 0.x → Zero route.
 - [ ] Retarget query / registration / policy helpers that used to import from `trusts.zero.models`.
 - [ ] Confirm `register_zero_content(Backend().get_registry(), Model)` for each host terminal that needs TUP, explicit `auth.Group`, and the role ceiling. Do not pass `self.recorder` or construct `Ref` / `Along(` in production donation. Call `registry.register(trust=..., ...)`. Do not call `register_relationship(`, `permission_in(`, or `register_permission_condition(`. Do not write literal Python `in` for a ceiling. Do not put `permissions` on a `group=` path. Do not rely on `HistoricalGroupQueryCompiler` or on inferring a Django group from a many-to-many user path.
 - [ ] Confirm startup: canonical settings succeed; old backend path raises `ImproperlyConfigured`.
@@ -470,7 +478,7 @@ Then:
 - [ ] Confirm model labels, migration keys, permissions, and representative rows are unchanged.
 - [ ] Run `create_trust_root` if the root row is missing. Dry-run, then optionally `--apply`, `grandfather_trust_group_permissions` if you want former implicit group-derived Trust access copied into local TGP rows. Run `update_roles_permissions` if `Meta.roles` / `Meta.content_roles` changed.
 - [ ] Confirm object/list authorization, fail-closed anonymous/inactive/undeclared cases, and fixed query counts.
-- [ ] Confirm `pip` refuses django-trusts below `1.0.0rc1` against this wheel (`django-trusts>=1.0.0rc1,<2`).
+- [ ] Confirm `pip` refuses django-trusts below `1.1.0b1` against this wheel (`django-trusts>=1.1.0b1,<2`).
 - [ ] Confirm `pip uninstall django-trusts-zero` does not delete `trusts/__init__.py`.
 - [ ] Confirm uninstalling core makes `trusts.zero.backends` unusable.
 - [ ] Replace `Content.grant`/`revoke`, `Trust.associate_group`/`grant_group_permission`/`revoke_group_permission`/`set_group_permissions`, and `TrustGroup.grant_permission`/`revoke_permission`/`set_permissions` with the ORM snippets above. Do not restore those methods.
@@ -480,7 +488,7 @@ Then:
 - [ ] Confirm that raise happens before the builder is invoked.
 - [ ] Search application-facing Zero paths for `register_relationship(`, `permission_in(`, `register_permission_condition(`, `handle`, `.registry` used for donation idempotency, and Core pin `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`. Literal Python `in` stays unsupported. Classify genuine Core-internal test fixtures separately.
 - [ ] Do not apply a new Trusts schema or data migration; none was added.
-- [ ] Leave Zero package version at `0.12.0.dev0` and django-trusts floor at `1.0.0rc1`.
+- [ ] Confirm Zero package version is `1.1.0b1` and the django-trusts floor is `>=1.1.0b1,<2`.
 
 ## Named-filter `has_perm` (#181 compatibility)
 
@@ -513,7 +521,7 @@ protected object the registration reached, including a permission whose
 | Active superuser `user.has_perm` | Django returns `True` before backends | Unchanged. Queryset and enumeration projections do not copy that shortcut |
 
 No schema migration. Existing crossed positives become denials. This
-package does not ship `trusts-policy.lock.yaml`. An application that
+package does not ship `trusts.lock.yaml`. An application that
 renders one from these registrations must regenerate it: `auth.Permission`
 grants gain `const` parameters for the protected model's content identity.
 
@@ -568,9 +576,10 @@ Migration-bot checklist:
 
 ## Public companion API (Core #338)
 
-django-trusts `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3` is the
-companion this Zero tree pairs with. Registration and queries use that
-public surface:
+django-trusts dev `ba3f927ade65904b38039331e1225da8eb4e8696` (#379) is the
+companion this Zero tree's exact CI checks out. The package floor stays
+`django-trusts>=1.1.0b1,<2`. Registration and queries use that
+public API:
 
 - Each Django app that records relations subclasses `TrustsConfigMixin`.
   At the end of `models.py`, call `Backend().get_registry()`, then
@@ -591,7 +600,7 @@ public surface:
   conditions=(code,))`, or Zero's `ContentQuerySet.permitted(perm, user)`.
   An unknown condition name returns an empty queryset from
   `permitted`. `has_perm` with an unknown `:code` is false.
-- What an app recorded: `policy_document(backend='dotted.Backend.path')`.
+- What an app recorded: `build_lockfile(backend='dotted.Backend.path')`.
   Reverse users: `PermittedUsersMixin.get_permitted_users(obj, perm)`.
 
 ## Archaeology
