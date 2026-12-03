@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 env:
-  # django-trusts #379 head. #378 is repinned after #379 lands on dev.
-  COMPANION_KERNEL_SHA: 2fc5955ebed59cfbc431f502f4bb7280d2399c92
+  # django-trusts dev merge of #379.
+  COMPANION_KERNEL_SHA: ba3f927ade65904b38039331e1225da8eb4e8696
 
 jobs:
   tests:

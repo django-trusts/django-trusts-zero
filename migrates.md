@@ -576,7 +576,7 @@ Migration-bot checklist:
 
 ## Public companion API (Core #338)
 
-django-trusts `2fc5955ebed59cfbc431f502f4bb7280d2399c92` (#379) is the
+django-trusts dev `ba3f927ade65904b38039331e1225da8eb4e8696` (#379) is the
 companion this Zero tree's exact CI checks out. The package floor stays
 `django-trusts>=1.1.0b1,<2`. Registration and queries use that
 public API:
