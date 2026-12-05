@@ -371,8 +371,6 @@ def _set_local_group_permissions(trust, group, permissions):
         return tg
 
 
-# Imported by views; keep the mutation targets listed for callers that
-# introspect this module.
 __all__ = [
     'AuthorizationDenied',
     'add_group_member',

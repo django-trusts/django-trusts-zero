@@ -43,9 +43,6 @@ def _ensure_wheel() -> Path:
     return wheels[-1]
 
 
-# Importing Zero's app config pulls in Core. Without the Core wheel that
-# import must fail as ModuleNotFoundError. The success path installs the
-# Core checkout into the same target and extracts the Zero wheel on top.
 ISOLATED_PROBE = r'''
 import sys
 from pathlib import Path
@@ -81,10 +78,6 @@ else:
 '''
 
 
-# Views and URLconfs import decorators after django.setup(). The probe
-# does the same: configure an installed Zero app, set Django up, then
-# import the decorator surface. It also checks that the wheel sat on
-# top of the kernel (kernel trusts/__init__.py, Zero trusts/zero/).
 OVERLAY_PROBE = r'''
 from pathlib import Path
 
@@ -186,7 +179,6 @@ def main() -> int:
         if 'zero-without-core-fails-clean' not in isolated:
             raise SystemExit('isolated wheel import probe failed: %r' % isolated)
 
-        # Install the Core checkout, then extract the Zero wheel on top.
         # pip --target refuses to merge a second distribution into an
         # existing trusts/ directory; this is the layout
         # `pip install django-trusts && pip install django-trusts-zero`

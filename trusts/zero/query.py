@@ -163,7 +163,6 @@ class TrustManager(ContentManager.from_queryset(TrustQuerySet)):
         if settlor is None:
             raise ValueError('"settlor" must has a value.')
         if settlor.is_anonymous:
-            # @TODO -- Handle anonymous settings
             raise ValueError('Anonymous is not yet supported.')
 
         try:

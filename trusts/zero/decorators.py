@@ -60,7 +60,6 @@ class P(object):
         if not self._operator:
             return [self]
 
-        # Do not use += or leaves.extend here since it changes the original list
         leaves = leaves + self._left_operand.get_leaves()
         leaves = leaves + self._right_operand.get_leaves()
 
@@ -68,7 +67,6 @@ class P(object):
 
     def solve(self, fn):
         if self._operator:
-            # Parent node, return result operation
             if self._operator == and_:
                 return self._left_operand.solve(fn) and self._right_operand.solve(fn)
             elif self._operator == or_:
@@ -113,8 +111,6 @@ def request_passes_test(test_func, login_url=None, redirect_field_name=REDIRECT_
 
             path = request.build_absolute_uri()
             resolved_login_url = resolve_url(login_url or settings.LOGIN_URL)
-            # If the login url is the same scheme and net location then just
-            # use the path as the "next" url.
             login_scheme, login_netloc = urlparse(resolved_login_url)[:2]
             current_scheme, current_netloc = urlparse(path)[:2]
             if ((not login_scheme or login_scheme == current_scheme) and
@@ -213,7 +209,6 @@ def _check(perm, request, kwargs, raise_exception, **fieldlookups):
     if request.user.has_perms(perms, items):
         return True
 
-    # In case the 403 handler should be called raise the exception
     if raise_exception:
         raise PermissionDenied
     return False

@@ -255,7 +255,6 @@ class PublicRegisterAuthorizationTests(TestCase):
         )
 
     def test_removing_direct_group_ceiling_denies_with_local_grant(self):
-        # Direct group-permission ceiling only. No role overlay.
         self.assertFalse(self.group.roles.exists())
         self.group.permissions.add(self.perm)
         enable_local_group_grant(self.org, self.group, self.perm)
@@ -267,7 +266,6 @@ class PublicRegisterAuthorizationTests(TestCase):
         self._assert_denied()
 
     def test_removing_role_ceiling_denies_with_local_grant(self):
-        # Role-permission ceiling only. No direct Group.permissions overlay.
         role, _created = self.Role.objects.get_or_create(name='iss37-role')
         role.permissions.add(self.perm)
         role.groups.add(self.group)

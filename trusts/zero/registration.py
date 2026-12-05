@@ -1,9 +1,5 @@
 """Zero relation registration.
 
-Safe for phase-1 import: this module must not import Zero models at
-module level. Model classes are resolved from the app registry when a
-helper runs, which is after Django has loaded models.
-
 Pass the object returned by ``Backend().get_registry()``.
 """
 
@@ -39,8 +35,6 @@ def register_zero_group(registry, content_models, content_via=None):
         # auth.Group reverse membership is related_query_name="user"
         # (Python accessor remains group.user_set). Core path validation
         # uses _meta.get_field, so the hop must be the query name.
-        # Do not append permissions; the compiler owns that hop.
-        # .contains member is that compiler-owned permission path.
         registry.register(
             trust=trust_group,
             user='group__user',

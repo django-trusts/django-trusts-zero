@@ -1,5 +1,6 @@
 """Historical migration identity after the import-only rewrite."""
 
+import hashlib
 import importlib
 
 from django.db import connection, models as django_models
@@ -38,6 +39,19 @@ class HistoricalMigrationIdentityTests(TestCase):
         self.assertEqual(initial.__module__, 'trusts.zero.migrations.0001_initial')
         trustgroup = loader.disk_migrations[('trusts', '0002_trustgroup')]
         self.assertEqual(trustgroup.__module__, 'trusts.zero.migrations.0002_trustgroup')
+
+    def test_0001_initial_is_unchanged(self):
+        path = (
+            importlib.import_module('trusts.zero.migrations.0001_initial')
+            .__file__
+        )
+        digest = hashlib.sha256(open(path, 'rb').read()).hexdigest()
+        self.assertEqual(
+            digest,
+            '048d73f1e3cb012d2a8b9ac5a197c2f7584aa5a7ff4c3a0545cb42f43e9fc41d',
+            'trusts/zero/migrations/0001_initial.py is the historical schema. '
+            'Do not edit it. 0002 reuses its tables.',
+        )
 
     def test_python_imports_are_zero_owned_modules(self):
         initial = importlib.import_module('trusts.zero.migrations.0001_initial')

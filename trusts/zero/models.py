@@ -204,7 +204,6 @@ class Junction(ReadonlyFieldsMixin, models.Model):
 
     @classmethod
     def get_content_model(cls):
-        # introspect for the content model class with the easy case
         content_model_fields = [f for f in cls._meta.fields if f.remote_field is not None and f.name != 'trust']
         if len(content_model_fields) == 1:
             return content_model_fields[0].remote_field.model

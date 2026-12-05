@@ -36,13 +36,9 @@ class ZeroConfig(TrustsConfigMixin):
     label = 'trusts'
     verbose_name = "Django Trusts Zero"
     default = True
-    # Preserve the historical AutoField primary keys from 0001_initial.
     default_auto_field = 'django.db.models.AutoField'
 
     def ready(self):
-        # Optional contrib.admin. admin.py imports Zero models and
-        # registers ModelAdmins. Importing it on every install would
-        # require django.contrib.admin.
         if django_apps.is_installed('django.contrib.admin'):
             from trusts.zero.admin import register_auto_modeladmins
             register_auto_modeladmins()
