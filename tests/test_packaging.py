@@ -2,6 +2,8 @@
 
 import importlib
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 from django.test import SimpleTestCase
@@ -132,7 +134,6 @@ class ZeroPublishMetadataTests(SimpleTestCase):
         self.assertIn('readme = "README.md"', text)
         self.assertNotIn('readme = "DEV.md"', text)
         self.assertIn('license = "BSD-2-Clause"', text)
-        companion = 'd5050a824b599e7f23a3f0b9998b2dccb6cba6c3'
         stale_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
         stale_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
         stale_r5b = '91e1fb690e14a88626ff3c1c05b137da96c6b254'
@@ -157,11 +158,17 @@ class ZeroPublishMetadataTests(SimpleTestCase):
         req = (ROOT / 'requirements.txt').read_text()
         ci = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text()
         dev = (ROOT / 'DEV.md').read_text()
-        self.assertIn('COMPANION_KERNEL_SHA: %s' % companion, ci)
-        self.assertIn(
-            'django-trusts.git@%s' % companion,
-            (ROOT / 'requirements.txt').read_text(),
+        self.assertNotRegex(ci, r'[0-9a-f]{40}')
+        self.assertNotRegex(dev, r'[0-9a-f]{40}')
+        self.assertNotIn('COMPANION_KERNEL_SHA:', ci)
+        self.assertIn('python scripts/companion_pin.py', ci)
+        self.assertEqual(req.count('django-trusts.git@'), 1)
+        checked = subprocess.run(
+            [sys.executable, str(ROOT / 'scripts' / 'companion_pin.py'), '--check'],
+            capture_output=True,
+            text=True,
         )
+        self.assertEqual(checked.returncode, 0, checked.stderr)
         self.assertNotIn(stale_269, ci)
         self.assertNotIn(stale_253, ci)
         self.assertNotIn(stale_r5b, ci)
