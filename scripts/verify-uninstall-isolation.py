@@ -116,6 +116,7 @@ def main() -> int:
         _run([py2, '-m', 'pip', 'install', '-q', 'Django>=6.1,<6.2', str(kernel_wheel), str(zero_wheel)])
         _run([py2, '-m', 'pip', 'uninstall', '-y', '-q', 'django-trusts'])
         # cwd is the temp dir so the checkout does not shadow the wheel.
+        # Zero's package init reads settings before apps.py imports Core.
         isolated_env = os.environ.copy()
         isolated_env.pop('PYTHONPATH', None)
         isolated_env.pop('DJANGO_SETTINGS_MODULE', None)
