@@ -99,6 +99,14 @@ class ZeroSourceLayoutTests(SimpleTestCase):
         self.assertNotIn('from trusts.backends import TrustModelBackend\n', backends)
         self.assertNotIn('TrustModelBackend = ', backends)
 
+    def test_zero_imports_only_the_public_core_api(self):
+        completed = subprocess.run(
+            [sys.executable, str(ROOT / 'scripts' / 'check_public_core_api.py')],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+
     def test_no_test_modules_under_installable_zero_package(self):
         zero_dir = ROOT / 'trusts' / 'zero'
         offenders = [
