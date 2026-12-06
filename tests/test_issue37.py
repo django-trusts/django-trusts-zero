@@ -23,7 +23,6 @@ from tests.models import Category
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_PIN = 'd5050a824b599e7f23a3f0b9998b2dccb6cba6c3'
 STALE_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
 STALE_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
 STALE_R5B = '91e1fb690e14a88626ff3c1c05b137da96c6b254'
@@ -118,7 +117,9 @@ class RegisterMigrationSurfaceTests(SimpleTestCase):
 
     def test_companion_pin_is_exact_django_trusts_candidate(self):
         ci = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text()
-        self.assertIn('COMPANION_KERNEL_SHA: %s' % CORE_PIN, ci)
+        self.assertNotRegex(ci, r'[0-9a-f]{40}')
+        self.assertNotIn('COMPANION_KERNEL_SHA:', ci)
+        self.assertIn('python scripts/companion_pin.py', ci)
         self.assertNotIn(STALE_269, ci)
         self.assertNotIn(STALE_253, ci)
         self.assertNotIn(STALE_R5B, ci)
