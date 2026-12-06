@@ -102,6 +102,9 @@ class TeamView(DetailView):
         self.kwargs = kwargs
         self.adduserform = SelectUserForm(request.POST or None)
         group = self.get_object()
+        # Management page: membership or read-only group access is not enough
+        # to open the editor. Any associated trust the user administers, or
+        # full membership-management authority, is required to GET.
         administers_any = any(
             can_administer_trust(request.user, trust)
             for trust in _trust_model().objects.filter(groups=group)

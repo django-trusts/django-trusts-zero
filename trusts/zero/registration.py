@@ -35,6 +35,8 @@ def register_zero_group(registry, content_models, content_via=None):
         # auth.Group reverse membership is related_query_name="user"
         # (Python accessor remains group.user_set). Core path validation
         # uses _meta.get_field, so the hop must be the query name.
+        # Do not append permissions; the compiler owns that hop.
+        # .contains member is that compiler-owned permission path.
         registry.register(
             trust=trust_group,
             user='group__user',

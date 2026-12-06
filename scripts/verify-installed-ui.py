@@ -106,6 +106,7 @@ def main() -> int:
                 '--target', str(zero_site), '--no-deps', str(ROOT),
             ],
         )
+        # Kernel owns trusts/; Zero contributes trusts/zero/ only.
         shutil.copytree(kernel_site / 'trusts', site / 'trusts')
         if (zero_site / 'trusts' / 'zero').is_dir():
             shutil.copytree(zero_site / 'trusts' / 'zero', site / 'trusts' / 'zero')

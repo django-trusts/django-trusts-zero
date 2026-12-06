@@ -126,6 +126,7 @@ class RegistrationAndCodecTests(TestCase):
         empty = Trust.objects.filter_by_user_content_perm(
             self.user, Category, 'add',
         )
+        # Non-Trust content is not answered by this Trust-row method.
         self.assertIsNone(empty._result_cache)
         self.assertEqual(list(empty), [])
 

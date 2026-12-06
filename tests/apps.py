@@ -39,6 +39,8 @@ class _CallLog(object):
         return self.impl(u, p, o)
 
 
+# Invoked once when the catalog is built. Later has_perm / permitted
+# must not.
 category_spy = _CallLog(lambda u, p, o: o.name == 'keep')
 
 

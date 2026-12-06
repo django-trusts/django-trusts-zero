@@ -54,6 +54,8 @@ class ZeroSourceLayoutTests(SimpleTestCase):
                     offenders.append('%s: %s' % (path.relative_to(ROOT), stripped))
                     continue
                 if 'from trusts.models' in stripped:
+                    # trusts.models is Core's public queryset module.
+                    # Product model classes stay in trusts.zero.models.
                     allowed = stripped.startswith(
                         'from trusts.models import AuthorizedQuerySet'
                     )

@@ -2,6 +2,11 @@
 
 Distribution ``django-trusts-zero`` contributes only this subpackage.
 Unrelated to Zero Trust network architecture.
+
+These names were historically imported from ``trusts`` (kernel
+``trusts/__init__.py``). After the #43 Step 3 split they live here so
+historical migrations can import Zero-owned constants without the kernel
+shipping product snapshots.
 """
 
 from django.conf import settings
@@ -23,6 +28,9 @@ ROOT_PK = getattr(settings, 'TRUSTS_ROOT_PK', 1)
 AUTH_GROUP_MODEL = 'auth.Group'
 AUTH_PERMISSION_MODEL = 'auth.Permission'
 
+# Historical 0001_initial / 0002_trustgroup import these names. They are
+# pinned to Django's auth models. TRUSTS_GROUP_MODEL / TRUSTS_PERMISSION_MODEL
+# no longer select a field target (deprecated in 1.0; removed in 1.1.0).
 GROUP_MODEL_NAME = AUTH_GROUP_MODEL
 PERMISSION_MODEL_NAME = AUTH_PERMISSION_MODEL
 
