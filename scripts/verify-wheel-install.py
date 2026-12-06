@@ -186,13 +186,13 @@ def main() -> int:
         if 'zero-without-core-fails-clean' not in isolated:
             raise SystemExit('isolated wheel import probe failed: %r' % isolated)
 
-        # Install the Core checkout, then extract the Zero wheel on top.
         # pip --target refuses to merge a second distribution into an
         # existing trusts/ directory; this is the layout
         # `pip install django-trusts && pip install django-trusts-zero`
         # produces in site-packages.
         site = tmp / 'overlay-site'
         site.mkdir()
+        # Install the Core checkout, then extract the Zero wheel on top.
         subprocess.check_call(
             [
                 sys.executable, '-m', 'pip', 'install', '-q',

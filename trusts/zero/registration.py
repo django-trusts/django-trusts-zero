@@ -1,9 +1,5 @@
 """Zero relation registration.
 
-Safe for phase-1 import: this module must not import Zero models at
-module level. Model classes are resolved from the app registry when a
-helper runs, which is after Django has loaded models.
-
 Pass the object returned by ``Backend().get_registry()``.
 """
 
