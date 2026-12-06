@@ -8,6 +8,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 LOGIN_URL = '/accounts/login/'
 STATIC_URL = '/static/'
 ALLOWED_HOSTS = ['beedesk.com', 'testserver', 'localhost']
+# Junction docs still describe content = ForeignKey(..., unique=True).
 SILENCED_SYSTEM_CHECKS = ['fields.W342']
 
 INSTALLED_APPS = (
