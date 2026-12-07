@@ -12,7 +12,6 @@ instances.
 from django.db.models import Q
 
 from trusts.errors import PermissionConditionError
-from trusts.utils import parse_perm_code
 from trusts.zero import get_permission_model
 
 
@@ -92,6 +91,19 @@ def permission_in_global_ceiling(group, permission):
     if group is None or permission is None:
         return False
     return get_group_global_ceiling(group).filter(pk=permission.pk).exists()
+
+
+def parse_perm_code(perm):
+    """Split ``app_label.codename`` plus an optional ``:condition`` suffix.
+
+    The condition is partitioned first so condition codes may contain
+    underscores (``app.change_ticket:own_item``). Returns
+    ``(applabel, codename, cond)``. ``cond`` is ``''`` when the
+    permission has no suffix.
+    """
+    applabel, rest = perm.split('.', 1)
+    codename, _sep, cond = rest.partition(':')
+    return applabel, codename, cond
 
 
 def _condition_suffix(perm):
