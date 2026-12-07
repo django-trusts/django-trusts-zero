@@ -1,49 +1,73 @@
 name: Follow Core dev
 
+run-name: >-
+  ${{ github.event.inputs.core_sha != '' && format('Follow Core @{0}', github.event.inputs.core_sha) || 'Follow Core dev tip' }}
+
 on:
-  schedule:
-    - cron: '17 13 * * *'
   workflow_dispatch:
+    inputs:
+      core_sha:
+        description: Core commit to test (empty = resolve refs/heads/dev tip)
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
+  resolve_sha:
+    name: Resolve Core SHA under test
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.core_sha.outputs.sha }}
+    steps:
+    - name: Resolve Core SHA under test
+      id: core_sha
+      run: |
+        input='${{ github.event.inputs.core_sha }}'
+        if [ -n "$input" ]; then
+          if ! printf '%s' "$input" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "core_sha must be empty or exactly 40 lowercase hex digits" >&2
+            exit 1
+          fi
+          sha="$input"
+        else
+          sha=$(git ls-remote https://github.com/django-trusts/django-trusts refs/heads/dev | awk '{print $1}')
+          if [ -z "$sha" ]; then
+            echo "Could not resolve django-trusts refs/heads/dev" >&2
+            exit 1
+          fi
+        fi
+        echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+        echo "Core SHA under test: ${sha}"
+
   tests:
-    name: tests vs Core dev tip (Python 3.12)
+    name: tests vs Core @${{ needs.resolve_sha.outputs.sha }}
+    needs: resolve_sha
     runs-on: ubuntu-latest
     env:
       KERNEL_CHECKOUT: ${{ github.workspace }}/.deps/django-trusts
     steps:
     - uses: actions/checkout@v4
-    - name: Resolve Core dev tip
-      id: core_dev
-      run: |
-        sha=$(git ls-remote https://github.com/django-trusts/django-trusts refs/heads/dev | awk '{print $1}')
-        if [ -z "$sha" ]; then
-          echo "Could not resolve django-trusts refs/heads/dev" >&2
-          exit 1
-        fi
-        echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-        echo "django-trusts dev tip: ${sha}"
     - uses: actions/checkout@v4
       with:
         repository: django-trusts/django-trusts
-        ref: ${{ steps.core_dev.outputs.sha }}
+        ref: ${{ needs.resolve_sha.outputs.sha }}
         path: .deps/django-trusts
     - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
-    - name: Verify Core checkout matches resolved dev tip
+    - name: Verify Core checkout matches SHA under test
       run: |
         head=$(git -C "$KERNEL_CHECKOUT" rev-parse HEAD)
-        expected='${{ steps.core_dev.outputs.sha }}'
+        expected='${{ needs.resolve_sha.outputs.sha }}'
         if [ "$head" != "$expected" ]; then
-          echo "KERNEL_CHECKOUT HEAD $head does not match Core dev tip $expected" >&2
+          echo "KERNEL_CHECKOUT HEAD $head does not match Core SHA under test $expected" >&2
           exit 1
         fi
         echo "kernel_head $head"
-    - name: Install Core dev tip then Zero
+    - name: Install Core revision then Zero
       run: |
         python -m pip install --upgrade pip
         python -m pip install "Django>=6.1,<6.2" coverage virtualenv
