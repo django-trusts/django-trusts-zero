@@ -9,6 +9,7 @@ from django.db import models
 from django.db.models import Exists, OuterRef, Q
 
 from trusts.models import AuthorizedQuerySet, PermittedQuerySetMixin
+from trusts.utils import parse_perm_code
 from trusts.zero import (
     ROOT_PK,
     get_permission_model,
@@ -17,7 +18,6 @@ from trusts.zero import (
 )
 from trusts.zero.policy import (
     _condition_suffix,
-    parse_perm_code,
     reject_queryable_condition,
     resolve_content_permission,
 )
