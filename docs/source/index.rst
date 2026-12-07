@@ -91,8 +91,8 @@ Filter before slicing or pagination:
 
    page = Receipt.objects.permitted(request.user, "read")[:25]
 
-``ContentQuerySet.permitted`` is Zero's Django-permission codec over
-``.authorized``. ``get_permission`` resolves a Django permission for the
+``ContentQuerySet.permitted(user, permission)`` is Zero's Django-permission
+codec over core ``granted``. ``get_permission`` resolves a Django permission for the
 model. To list the Trust rows a user may administer, filter by the
 permission held on the Trust row itself:
 
@@ -116,7 +116,7 @@ matched in the SQL, on the queryset's database, when the queryset is
 evaluated. The caller's app label is not written into that predicate. Inactive or anonymous users also get an empty
 queryset, and a ``:condition`` suffix is refused. Malformed, unsupported, or unregistered policy fails closed
 on the other surfaces. List filtering for content rows still compiles
-through core ``granted`` by way of ``.authorized``.
+through core ``granted`` by way of ``.permitted(user, permission)``.
 
 Register protected content
 --------------------------
