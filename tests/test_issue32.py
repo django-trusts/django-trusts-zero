@@ -195,10 +195,10 @@ class ZMethodsAuthorizationTests(TestCase):
         self.assertTrue(settlor.has_perm('trusts.change_trust:own', self.child))
         self.assertTrue(other.has_perm('trusts.change_trust', self.child))
         self.assertFalse(other.has_perm('trusts.change_trust:own', self.child))
-        owned = set(Trust.objects.permitted('change:own', settlor))
+        owned = set(Trust.objects.permitted(settlor, 'change:own'))
         self.assertIn(self.child, owned)
         self.assertNotIn(self.foreign, owned)
-        self.assertNotIn(self.child, set(Trust.objects.permitted('change:own', other)))
+        self.assertNotIn(self.child, set(Trust.objects.permitted(other, 'change:own')))
 
         self.assertTrue(
             settlor.has_perm('trusts_zero_tests.read_ticket:own', self.ticket),
@@ -207,7 +207,7 @@ class ZMethodsAuthorizationTests(TestCase):
             settlor.has_perm('trusts_zero_tests.read_ticket:own', self.other_ticket),
         )
         self.assertEqual(
-            set(Ticket.objects.permitted('read:own', settlor)),
+            set(Ticket.objects.permitted(settlor, 'read:own')),
             {self.ticket},
         )
 

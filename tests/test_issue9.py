@@ -1,4 +1,4 @@
-"""Zero-owned AppConfig and canonical backend on django-trusts 1.0.0rc1."""
+"""Zero-owned AppConfig and canonical backend on django-trusts 1.1.0b1."""
 
 import os
 import subprocess
@@ -11,7 +11,7 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 
 from tests.apps import ZERO_BACKEND, content_row
-from trusts.backends import TrustModelBackendMixin, policy_document
+from trusts.backends import TrustModelBackendMixin, build_lockfile
 from trusts.zero.apps import (
     CANONICAL_BACKEND_PATH,
     DEPRECATED_CORE_BACKEND_PATH,
@@ -62,14 +62,14 @@ raise SystemExit(1)
 class CanonicalBackendIdentityTests(SimpleTestCase):
     def test_zero_backend_is_the_canonical_mixin_subclass(self):
         self.assertTrue(issubclass(TrustModelBackend, TrustModelBackendMixin))
-        document = policy_document(backend=ZERO_BACKEND)
+        document = build_lockfile(backend=ZERO_BACKEND)
         self.assertEqual(document['backends'][0]['path'], 'trusts.zero.apps.ZeroConfig')
         self.assertEqual(content_row(Trust, ZERO_BACKEND)['model'], 'trusts.Trust')
 
     def test_canonical_path_resolves_only_through_zeroconfig(self):
         owner = zero_config()
         self.assertIs(type(owner), ZeroConfig)
-        document = policy_document(backend=CANONICAL_BACKEND_PATH)
+        document = build_lockfile(backend=CANONICAL_BACKEND_PATH)
         self.assertEqual(len(document['backends']), 1)
         self.assertEqual(document['backends'][0]['path'], 'trusts.zero.apps.ZeroConfig')
 
@@ -198,7 +198,7 @@ class AuthorizationThroughZeroBackendTests(TestCase):
         user = User.objects.get(pk=self.user.pk)
         child = Trust.objects.get(pk=self.child.pk)
         self.assertTrue(user.has_perm('trusts.change_trust', child))
-        permitted = list(Trust.objects.permitted('change', user))
+        permitted = list(Trust.objects.permitted(user, 'change'))
         self.assertIn(child, permitted)
 
     def test_fixed_query_counts_for_object_and_list(self):
@@ -207,4 +207,4 @@ class AuthorizationThroughZeroBackendTests(TestCase):
         with self.assertNumQueries(1):
             self.assertTrue(user.has_perm('trusts.change_trust', child))
         with self.assertNumQueries(1):
-            list(Trust.objects.permitted('change', user))
+            list(Trust.objects.permitted(user, 'change'))

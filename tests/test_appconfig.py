@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 from trusts.apps import TrustsConfigMixin
 from trusts.zero.apps import ZeroConfig, zero_config
 from tests.apps import ZERO_BACKEND, content_row
-from trusts.backends import policy_document
+from trusts.backends import build_lockfile
 from trusts.zero.models import Trust
 
 
@@ -25,7 +25,7 @@ class ZeroAppConfigTests(SimpleTestCase):
         self.assertTrue(issubclass(ZeroConfig, TrustsConfigMixin))
         owner = zero_config()
         self.assertIs(owner, apps.get_app_config('trusts'))
-        document = policy_document(backend=ZERO_BACKEND)
+        document = build_lockfile(backend=ZERO_BACKEND)
         self.assertEqual(document['schema_version'], 1)
         self.assertEqual(document['backends'][0]['path'], 'trusts.zero.apps.ZeroConfig')
         self.assertEqual(content_row(Trust, ZERO_BACKEND)['model'], 'trusts.Trust')

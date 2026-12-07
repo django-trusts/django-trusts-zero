@@ -55,7 +55,7 @@ the historical codec:
 ```python
 from trusts.zero.models import Trust
 
-Trust.objects.permitted('change', request.user)
+Trust.objects.permitted(request.user, 'change')
 ```
 
 That call is exercised by the project's smoke and codec tests.
