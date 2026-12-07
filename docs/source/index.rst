@@ -89,7 +89,7 @@ Filter before slicing or pagination:
 
 .. code-block:: python
 
-   page = Receipt.objects.permitted("read", request.user)[:25]
+   page = Receipt.objects.permitted(request.user, "read")[:25]
 
 ``ContentQuerySet.permitted`` is Zero's Django-permission codec over
 ``.authorized``. ``get_permission`` resolves a Django permission for the

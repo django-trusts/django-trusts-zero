@@ -111,7 +111,7 @@ registry.add_named_filter(
 ```
 
 Unchanged public call sites: `User.has_perm`,
-`ContentQuerySet.permitted(perm, user)`,
+`ContentQuerySet.permitted(user, perm)`,
 `Trust.objects.filter_by_user_content_perm` (still refuses `:condition`
 with ``PermissionConditionError``),
 named filters via ``registry.add_named_filter``,
@@ -596,8 +596,8 @@ public API:
 - `from trusts.errors import PermissionConditionError`. Create-under-trust
   (`filter_by_user_content_perm`) raises that class for a `:code` suffix.
   `PermissionConditionNotQueryable` is not on this core.
-- Content rows: `PermittedQuerySetMixin.permitted(qs, permission, user,
-  conditions=(code,))`, or Zero's `ContentQuerySet.permitted(perm, user)`.
+- Content rows: `queryset.permitted(user, permission, conditions=(code,))`,
+  or Zero's `ContentQuerySet.permitted(user, perm)`.
   An unknown condition name returns an empty queryset from
   `permitted`. `has_perm` with an unknown `:code` is false.
 - What an app recorded: `build_lockfile(backend='dotted.Backend.path')`.
