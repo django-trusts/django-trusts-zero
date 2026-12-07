@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # django-trusts dev merge of #379.
-  COMPANION_KERNEL_SHA: ba3f927ade65904b38039331e1225da8eb4e8696
-
 jobs:
   tests:
     name: tests vs exact django-trusts candidate (Python ${{ matrix.python-version }})
@@ -24,10 +20,15 @@ jobs:
         python-version: ["3.12", "3.13", "3.14"]
     steps:
     - uses: actions/checkout@v4
+    - name: Read companion pin from requirements.txt
+      id: companion
+      run: |
+        sha=$(python scripts/companion_pin.py)
+        echo "sha=${sha}" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v4
       with:
         repository: django-trusts/django-trusts
-        ref: ${{ env.COMPANION_KERNEL_SHA }}
+        ref: ${{ steps.companion.outputs.sha }}
         path: .deps/django-trusts
     - uses: actions/setup-python@v5
       with:
@@ -70,10 +71,15 @@ jobs:
       KERNEL_CHECKOUT: ${{ github.workspace }}/.deps/django-trusts
     steps:
     - uses: actions/checkout@v4
+    - name: Read companion pin from requirements.txt
+      id: companion
+      run: |
+        sha=$(python scripts/companion_pin.py)
+        echo "sha=${sha}" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v4
       with:
         repository: django-trusts/django-trusts
-        ref: ${{ env.COMPANION_KERNEL_SHA }}
+        ref: ${{ steps.companion.outputs.sha }}
         path: .deps/django-trusts
     - uses: actions/setup-python@v5
       with:
@@ -99,10 +105,15 @@ jobs:
       KERNEL_CHECKOUT: ${{ github.workspace }}/.deps/django-trusts
     steps:
     - uses: actions/checkout@v4
+    - name: Read companion pin from requirements.txt
+      id: companion
+      run: |
+        sha=$(python scripts/companion_pin.py)
+        echo "sha=${sha}" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v4
       with:
         repository: django-trusts/django-trusts
-        ref: ${{ env.COMPANION_KERNEL_SHA }}
+        ref: ${{ steps.companion.outputs.sha }}
         path: .deps/django-trusts
     - uses: actions/setup-python@v5
       with:

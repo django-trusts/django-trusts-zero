@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Fail unless KERNEL_CHECKOUT HEAD equals COMPANION_KERNEL_SHA.
+"""Fail unless KERNEL_CHECKOUT HEAD is the requirements.txt companion pin.
 
-Resolves ``git rev-parse HEAD`` at the checkout. Does not treat the
-pin constant as proven merely by printing it.
+Resolves ``git rev-parse HEAD`` at the checkout. The expected SHA is
+read from requirements.txt by ``scripts/companion_pin.py``. This file
+does not store a copy.
 """
 
 from __future__ import annotations
@@ -14,15 +15,37 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Exact django-trusts / kernel candidate.
-KERNEL_HEAD = 'ba3f927ade65904b38039331e1225da8eb4e8696'
+_PIN = None
+
+
+def _companion():
+    global _PIN
+    if _PIN is None:
+        import importlib.util
+
+        path = Path(__file__).resolve().parent / 'companion_pin.py'
+        spec = importlib.util.spec_from_file_location('zero_companion_pin', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _PIN = module
+    return _PIN
+
+
+def read_companion_sha(root=None):
+    """Companion SHA from requirements.txt. No second copy lives here."""
+    return _companion().read_companion_sha(ROOT if root is None else root)
+
+
+def check_companion_pin(root=None):
+    """Errors from the single-pin rule. Empty means the tree is clean."""
+    return _companion().check_companion_pin(ROOT if root is None else root)
 
 
 def resolved_kernel_head(kernel_root: Path) -> str:
     """Return ``git rev-parse HEAD`` for the django-trusts checkout.
 
     Raises ``SystemExit`` if the path is not a git checkout whose HEAD
-    can be resolved. Does not treat ``KERNEL_HEAD`` as proven.
+    can be resolved. Does not treat a printed pin as proven.
     """
     try:
         completed = subprocess.run(
@@ -48,30 +71,38 @@ def resolved_kernel_head(kernel_root: Path) -> str:
 def assert_kernel_checkout_matches_head(kernel_root: Path, expected=None) -> str:
     """Fail unless the checkout at *kernel_root* is the exact candidate."""
     if expected is None:
-        expected = KERNEL_HEAD
+        expected = read_companion_sha(ROOT)
     head = resolved_kernel_head(kernel_root)
     if head != expected:
         raise SystemExit(
-            'KERNEL_CHECKOUT HEAD %s does not match COMPANION_KERNEL_SHA %s'
+            'KERNEL_CHECKOUT HEAD %s does not match the requirements.txt '
+            'companion pin %s. That django-trusts.git@ line is the only '
+            'pin; read it with scripts/companion_pin.py.'
             % (head, expected)
         )
     return head
 
 
 def main() -> int:
+    errors = check_companion_pin(ROOT)
+    if errors:
+        raise SystemExit('\n'.join(errors))
     kernel_root = Path(
         os.environ.get('KERNEL_CHECKOUT', ROOT / '.deps' / 'django-trusts')
     )
-    expected = os.environ.get('COMPANION_KERNEL_SHA', KERNEL_HEAD)
-    if expected != KERNEL_HEAD:
+    expected = read_companion_sha(ROOT)
+    env_pin = os.environ.get('COMPANION_KERNEL_SHA')
+    if env_pin is not None and env_pin != expected:
         raise SystemExit(
-            'COMPANION_KERNEL_SHA %s does not match exact django-trusts '
-            'candidate %s' % (expected, KERNEL_HEAD)
+            'COMPANION_KERNEL_SHA is set to %s. Do not set it. The only '
+            'companion pin is the django-trusts.git@ line in requirements.txt '
+            '(%s). CI must run scripts/companion_pin.py.'
+            % (env_pin, expected)
         )
     if not kernel_root.is_dir():
         raise SystemExit(
-            'KERNEL_CHECKOUT missing: %s (expected exact django-trusts '
-            'candidate %s)' % (kernel_root, KERNEL_HEAD)
+            'KERNEL_CHECKOUT missing: %s (expected the requirements.txt '
+            'companion pin %s)' % (kernel_root, expected)
         )
     head = assert_kernel_checkout_matches_head(kernel_root, expected)
     print('kernel_head', head)

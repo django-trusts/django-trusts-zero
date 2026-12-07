@@ -186,6 +186,26 @@ class BackendAndRegistrationTests(SimpleTestCase):
         self.assertIn('content_via', str(caught.exception))
         self.assertEqual(trust_rows(Trust, backend=ZERO_BACKEND), before)
 
+    def test_registration_module_does_not_import_zero_models(self):
+        source = (ROOT / 'trusts' / 'zero' / 'registration.py').read_text()
+        tree = ast.parse(source)
+        imports = []
+        for node in tree.body:
+            if isinstance(node, ast.Import):
+                imports.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imports.append(node.module)
+        offenders = [
+            name for name in imports
+            if name == 'trusts.zero.models' or name.startswith('trusts.zero.models.')
+        ]
+        self.assertEqual(
+            offenders, [],
+            'trusts.zero.registration must not import Zero models at module '
+            'level. Resolve them with django.apps.get_model inside the helper. '
+            'Found %r.' % offenders,
+        )
+
 
 class GroupCeilingPathTests(TestCase):
     def setUp(self):

@@ -7,9 +7,10 @@ points at `README.md`, not this file.
 
 ## Current pairing
 
-This tree is `django-trusts-zero==1.1.0b1`. Exact CI checks out
-django-trusts dev `ba3f927ade65904b38039331e1225da8eb4e8696`
-(#379). The package floor stays
+This tree is `django-trusts-zero==1.1.0b1`. The companion
+django-trusts revision is the `django-trusts.git@` line in
+`requirements.txt`. That line is the only copy of the pin. CI reads it
+with `scripts/companion_pin.py`. The package floor stays
 `django-trusts>=1.1.0b1,<2`.
 
 Earlier unpublished Zero snapshots used `2.0.0.dev0` / `dev1` / `dev2`.
@@ -49,8 +50,8 @@ See `docs/source/index.rst` and `migrates.md`.
 
 ## Verification
 
-Pair CI pins django-trusts `ba3f927ade65904b38039331e1225da8eb4e8696`
-only. It checks out that django-trusts candidate and does not install
+Pair CI checks out the django-trusts revision named in
+`requirements.txt` and does not install
 `django-trusts-example`. The Zero suite (including `tests/legacy/` historical copies),
 fresh-install, old-path fail-closed, wheel RECORD, and
 uninstall-isolation scripts must run against that revision without

@@ -13,7 +13,6 @@ from tests.runtests import NORMAL_SUITE
 
 
 ROOT = Path(__file__).resolve().parents[1]
-KERNEL_CANDIDATE = 'ba3f927ade65904b38039331e1225da8eb4e8696'
 STALE_KERNEL_269 = '71699ba35f960780fd9eb1a7fe027623584e8034'
 STALE_KERNEL_253 = 'e085898277682a4ee3de5d49985053cba9979cbe'
 STALE_KERNEL_R5B = '91e1fb690e14a88626ff3c1c05b137da96c6b254'
@@ -69,8 +68,11 @@ class ExactDjangoTrustsCandidatePinTest(SimpleTestCase):
     def test_ci_and_verifier_pin_the_exact_django_trusts_candidate(self):
         ci = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text()
         verifier = (ROOT / 'scripts' / 'verify-kernel-checkout.py').read_text()
-        self.assertIn('COMPANION_KERNEL_SHA: %s' % KERNEL_CANDIDATE, ci)
-        self.assertIn("KERNEL_HEAD = '%s'" % KERNEL_CANDIDATE, verifier)
+        self.assertNotRegex(ci, r'[0-9a-f]{40}')
+        self.assertNotRegex(verifier, r'[0-9a-f]{40}')
+        self.assertNotIn('COMPANION_KERNEL_SHA:', ci)
+        self.assertNotIn('KERNEL_HEAD', verifier)
+        self.assertEqual(ci.count('python scripts/companion_pin.py'), 3)
         self.assertNotIn(STALE_KERNEL_269, ci)
         self.assertNotIn(STALE_KERNEL_269, verifier)
         self.assertNotIn(STALE_KERNEL_253, ci)
@@ -88,19 +90,25 @@ class ExactDjangoTrustsCandidatePinTest(SimpleTestCase):
         self.assertIn('assert_kernel_checkout_matches_head(kernel_root, expected)', verifier)
         self.assertNotIn("print('kernel_head', KERNEL_HEAD)", verifier)
         verifier_mod = _load_kernel_checkout()
-        self.assertEqual(verifier_mod.KERNEL_HEAD, KERNEL_CANDIDATE)
+        sha = verifier_mod.read_companion_sha()
+        self.assertEqual(verifier_mod.check_companion_pin(), [])
+        self.assertIn(
+            'django-trusts.git@%s' % sha,
+            (ROOT / 'requirements.txt').read_text(),
+        )
 
     def test_verifier_fails_when_checkout_head_does_not_match(self):
         verifier_mod = _load_kernel_checkout()
         tmp = Path(tempfile.mkdtemp(prefix='trusts-r5b-mismatch-'))
         try:
             head = _init_git_checkout(tmp)
-            self.assertNotEqual(head, KERNEL_CANDIDATE)
+            pin = verifier_mod.read_companion_sha()
+            self.assertNotEqual(head, pin)
             with self.assertRaises(SystemExit) as ctx:
                 verifier_mod.assert_kernel_checkout_matches_head(tmp)
             message = str(ctx.exception)
             self.assertIn(head, message)
-            self.assertIn(KERNEL_CANDIDATE, message)
+            self.assertIn(pin, message)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

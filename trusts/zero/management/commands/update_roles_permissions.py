@@ -15,8 +15,6 @@ def update_roles_permissions(verbosity=2, interactive=True, using=DEFAULT_DB_ALI
     if not router.allow_migrate_model(using, Role):
         return
 
-    # This will hold the roles we're looking for as
-    # (rolename (permissions))
     model_roles = {}
     for klass in apps.get_models():
         if hasattr(klass._meta, 'roles'):
@@ -31,30 +29,25 @@ def update_roles_permissions(verbosity=2, interactive=True, using=DEFAULT_DB_ALI
                     klass._meta.content_roles, using,
                 )
 
-    # Find all the Roles and its Permission
     db_roles = {}
     for r in Role.objects.using(using).all():
         db_roles[r.name] = set(r.permissions.all())
 
-    # Get all the diff between sets
     model_rolenames = set(model_roles.keys())
     db_rolenames = set(db_roles.keys())
     added_rolenames = model_rolenames - db_rolenames
     deleted_rolenames = db_rolenames - model_rolenames
     existing_rolenames = model_rolenames.intersection(db_rolenames)
 
-    # Prepare rolepermissions for bulk op at the end
     bulk_add_rolepermissions = []
     q_del_rolepermissions = []
     deleted_role_ids = []
-    # Process added roles
     for rolename in added_rolenames:
         r = Role(name=rolename)
         r.save(using=using)
         for p in model_roles[rolename]:
             bulk_add_rolepermissions.append(RolePermission(managed=True, permission=p, role=r))
 
-    # Process existing roles
     for rolename in existing_rolenames:
         r = Role.objects.using(using).get(name=rolename)
         db_permissions = db_roles[rolename]
@@ -68,19 +61,16 @@ def update_roles_permissions(verbosity=2, interactive=True, using=DEFAULT_DB_ALI
         if len(deleted_permissions):
             q_del_rolepermissions.append((r, Q(managed=True, role=r, permission__in=deleted_permissions)))
 
-    # Process deleted roles
     for rolename in deleted_rolenames:
         r = Role.objects.using(using).get(name=rolename)
         q_del_rolepermissions.append((r, Q(managed=True, role=r)))
         deleted_role_ids.append(r.pk)
 
-    # Create the added role permissions
     RolePermission.objects.using(using).bulk_create(bulk_add_rolepermissions)
     if verbosity >= 2:
         for rolepermission in bulk_add_rolepermissions:
             print('Adding role(%s).rolepermission "%s"' % (rolepermission.role.name, rolepermission))
 
-    # Remove the deleted role permissions
     for r, q in q_del_rolepermissions:
         qs = RolePermission.objects.using(using).filter(q)
         if verbosity >= 2:
@@ -89,7 +79,6 @@ def update_roles_permissions(verbosity=2, interactive=True, using=DEFAULT_DB_ALI
                     print('Removing role(%s).rolepermission "%s"' % (rolepermission.role.name, rolepermission))
         qs.delete()
 
-    # Remove the deleted role
     qs = Role.objects.using(using).filter(pk__in=deleted_role_ids, permissions__isnull=True)
     if verbosity >= 2:
         if qs.count() > 0:
@@ -111,8 +100,6 @@ def _process_roles(Permission, ContentType, model_roles, content_klass, roles, u
         if rolename not in model_roles:
             model_roles[rolename] = set()
 
-        # Force looking up the content types in the current database
-        # before creating foreign keys to them.
         ctype = ContentType.objects.db_manager(using).get_for_model(content_klass)
 
         model_roles[rolename].update([

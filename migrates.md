@@ -486,7 +486,7 @@ Then:
 - [ ] `filter_by_user_content_perm(user, Trust, 'change')` must keep returning the Trust rows the user holds `change_trust` on; any other content model returns an empty queryset.
 - [ ] Confirm first-party donation remains zero-SQL. A registration after the catalog is built raises `TrustsConfigurationError`.
 - [ ] Confirm that raise happens before the builder is invoked.
-- [ ] Search application-facing Zero paths for `register_relationship(`, `permission_in(`, `register_permission_condition(`, `handle`, `.registry` used for donation idempotency, and Core pin `d5050a824b599e7f23a3f0b9998b2dccb6cba6c3`. Literal Python `in` stays unsupported. Classify genuine Core-internal test fixtures separately.
+- [ ] Search application-facing Zero paths for `register_relationship(`, `permission_in(`, `register_permission_condition(`, `handle`, and `.registry` used for donation idempotency. Do not copy the companion SHA out of `requirements.txt`. Literal Python `in` stays unsupported. Classify genuine Core-internal test fixtures separately.
 - [ ] Do not apply a new Trusts schema or data migration; none was added.
 - [ ] Confirm Zero package version is `1.1.0b1` and the django-trusts floor is `>=1.1.0b1,<2`.
 
@@ -576,10 +576,10 @@ Migration-bot checklist:
 
 ## Public companion API (Core #338)
 
-django-trusts dev `ba3f927ade65904b38039331e1225da8eb4e8696` (#379) is the
-companion this Zero tree's exact CI checks out. The package floor stays
-`django-trusts>=1.1.0b1,<2`. Registration and queries use that
-public API:
+The companion django-trusts revision is the `django-trusts.git@` line
+in `requirements.txt` (the only copy of that pin). The package floor
+stays `django-trusts>=1.1.0b1,<2`. Registration and queries use that
+public surface:
 
 - Each Django app that records relations subclasses `TrustsConfigMixin`.
   At the end of `models.py`, call `Backend().get_registry()`, then
