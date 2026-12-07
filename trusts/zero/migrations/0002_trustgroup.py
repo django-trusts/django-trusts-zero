@@ -1,3 +1,7 @@
+# Forward conversion of Trust.groups to an explicit TrustGroup through model.
+# Existing association rows are reused (same table); local permission tuples
+# start empty. Do not edit 0001_initial.
+
 from django.db import migrations, models
 from trusts.zero import GROUP_MODEL_NAME, PERMISSION_MODEL_NAME
 
