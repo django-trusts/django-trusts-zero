@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Fail if trusts/zero imports django-trusts Core internals.
 
-The public companion API is the modules Core documents for application
-code: ``trusts.apps``, ``trusts.backends``, ``trusts.decorators``,
-``trusts.errors``, ``trusts.functions``, ``trusts.models``, and
-``trusts.utils`` (public helpers that are not an app, model, or backend).
+The public companion API is the modules Core's own docs import:
+``trusts.apps``, ``trusts.backends``, ``trusts.decorators``,
+``trusts.errors``, ``trusts.functions``, and ``trusts.models``.
+``trusts.utils`` is not a public top-level module.
 ``trusts.compile``, ``trusts.plan``, ``trusts.inspect``,
 ``trusts.conditions``, and ``trusts.conditions._ir`` are catalog internals.
 
@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 # Modules Core documents for application code. Anything else under
-# ``trusts.`` is an internal.
+# ``trusts.`` is an internal. ``trusts.utils`` is not on this list.
 PUBLIC_MODULES = frozenset({
     'apps',
     'backends',
@@ -34,7 +34,6 @@ PUBLIC_MODULES = frozenset({
     'errors',
     'functions',
     'models',
-    'utils',
 })
 
 # Two-segment strings are also Django model labels (``trusts.Trust``,
@@ -51,6 +50,7 @@ INTERNAL_MODULES = frozenset({
     'query',
     'runtime',
     'trustee',
+    'utils',
 })
 
 
