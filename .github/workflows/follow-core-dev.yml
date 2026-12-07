@@ -1,0 +1,55 @@
+name: Follow Core dev
+
+on:
+  schedule:
+    - cron: '17 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests vs Core dev tip (Python 3.12)
+    runs-on: ubuntu-latest
+    env:
+      KERNEL_CHECKOUT: ${{ github.workspace }}/.deps/django-trusts
+    steps:
+    - uses: actions/checkout@v4
+    - name: Resolve Core dev tip
+      id: core_dev
+      run: |
+        sha=$(git ls-remote https://github.com/django-trusts/django-trusts refs/heads/dev | awk '{print $1}')
+        if [ -z "$sha" ]; then
+          echo "Could not resolve django-trusts refs/heads/dev" >&2
+          exit 1
+        fi
+        echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+        echo "django-trusts dev tip: ${sha}"
+    - uses: actions/checkout@v4
+      with:
+        repository: django-trusts/django-trusts
+        ref: ${{ steps.core_dev.outputs.sha }}
+        path: .deps/django-trusts
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Verify Core checkout matches resolved dev tip
+      run: |
+        head=$(git -C "$KERNEL_CHECKOUT" rev-parse HEAD)
+        expected='${{ steps.core_dev.outputs.sha }}'
+        if [ "$head" != "$expected" ]; then
+          echo "KERNEL_CHECKOUT HEAD $head does not match Core dev tip $expected" >&2
+          exit 1
+        fi
+        echo "kernel_head $head"
+    - name: Install Core dev tip then Zero
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install "Django>=6.1,<6.2" coverage virtualenv
+        python -m pip install -e .deps/django-trusts --config-settings editable_mode=compat
+        python -m pip install -e . --config-settings editable_mode=compat
+    - name: Zero tests (no core AppConfig)
+      run: |
+        coverage run -m tests.runtests
+        coverage report
