@@ -7,7 +7,7 @@ objects. The shared grant now requires ``Permission.content_type`` to
 be the protected object's content type. The codename is not consulted.
 Same-model grants stay, including ``add_topic_to_category``.
 ``user.has_perm`` is the permission string. The permission row is
-checked on ``catalog.has_permission``, ``.authorized()``, and
+checked on ``catalog.has_permission``, ``.permitted()``, and
 Trust-row ``filter_by_user_content_perm`` (Trust content only).
 """
 
@@ -84,7 +84,7 @@ class ContentTypeMismatchZeroTest(TestCase):
         self.assertTrue(self.member.has_perm(self.read_code, self.category))
         self.assertTrue(self.member.has_perm(self.topic_code, self.category))
         self.assertTrue(
-            Category.objects.filter(pk=self.category.pk).authorized(
+            Category.objects.filter(pk=self.category.pk).permitted(
                 self.member, self.read,
             ).exists()
         )
@@ -97,7 +97,7 @@ class ContentTypeMismatchZeroTest(TestCase):
             self.assertFalse(self.member.has_perm(self.group_code, self.category))
         with self.assertNumQueries(1):
             self.assertFalse(
-                Category.objects.filter(pk=self.category.pk).authorized(
+                Category.objects.filter(pk=self.category.pk).permitted(
                     self.member, self.change_group,
                 ).exists()
             )
@@ -133,7 +133,7 @@ class ContentTypeMismatchZeroTest(TestCase):
         self.assertFalse(self.direct.has_perm(self.group_code, self.category))
         self.assertFalse(self.direct.has_perm(self.read_code, self.protected))
         self.assertFalse(
-            Category.objects.filter(pk=self.category.pk).authorized(
+            Category.objects.filter(pk=self.category.pk).permitted(
                 self.direct, self.change_group,
             ).exists()
         )
@@ -149,30 +149,30 @@ class ContentTypeMismatchZeroTest(TestCase):
     def test_listings_follow_the_denial(self):
         self.assertIn(
             self.category.pk,
-            Category.objects.permitted('read', self.member).values_list(
+            Category.objects.permitted(self.member, 'read').values_list(
                 'pk', flat=True,
             ),
         )
         self.assertIn(
             self.category.pk,
-            Category.objects.authorized(self.member, self.topic).values_list(
+            Category.objects.permitted(self.member, self.topic).values_list(
                 'pk', flat=True,
             ),
         )
         self.assertEqual(
-            list(Category.objects.authorized(self.member, self.change_group)),
+            list(Category.objects.permitted(self.member, self.change_group)),
             [],
         )
         self.assertEqual(
-            list(Category.objects.permitted(self.group_code, self.member)),
+            list(Category.objects.permitted(self.member, self.group_code)),
             [],
         )
         permitted_sql = str(
-            Category.objects.permitted(self.read_code, self.member).query,
+            Category.objects.permitted(self.member, self.read_code).query,
         ).lower()
         self.assertIn('django_content_type', permitted_sql)
         denied_sql = str(
-            Category.objects.authorized(self.direct, self.change_group).query,
+            Category.objects.permitted(self.direct, self.change_group).query,
         ).lower()
         self.assertIn('django_content_type', denied_sql)
 
@@ -193,6 +193,6 @@ class ContentTypeMismatchZeroTest(TestCase):
             self.group_code, self.superuser.get_all_permissions(self.category),
         )
         self.assertEqual(
-            list(Category.objects.authorized(self.superuser, self.change_group)),
+            list(Category.objects.permitted(self.superuser, self.change_group)),
             [],
         )

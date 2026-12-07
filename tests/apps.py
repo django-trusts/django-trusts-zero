@@ -2,7 +2,7 @@
 
 ``tests.models`` calls ``register_test_terminals`` on
 ``TestsBackend().get_registry()``. Helpers below read
-``policy_document`` or forget dynamic models. They do not build
+``build_lockfile`` or forget dynamic models. They do not build
 catalogs.
 """
 
@@ -19,7 +19,7 @@ from tests.models import (
     ticket_meta_own,
     ticket_own,
 )
-from trusts.backends import policy_document
+from trusts.backends import build_lockfile
 from trusts.zero.registration import register_zero_content
 
 
@@ -108,8 +108,8 @@ def register_test_terminals(registry):
 
 
 def policy_rows(backend=None):
-    """Content rows from ``policy_document``, one backend or the project."""
-    document = policy_document(backend=backend)
+    """Content rows from ``build_lockfile``, one backend or the project."""
+    document = build_lockfile(backend=backend)
     rows = []
     for item in document['backends']:
         for row in item['contents']:

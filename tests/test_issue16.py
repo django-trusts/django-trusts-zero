@@ -76,7 +76,7 @@ class ExprParityTests(TestCase):
 
     def test_has_perm_and_permitted_parity_for_registered_expr(self):
         user = User.objects.get(pk=self.user.pk)
-        permitted_trusts = set(Trust.objects.permitted('change:own', user))
+        permitted_trusts = set(Trust.objects.permitted(user, 'change:own'))
         evaluated_trusts = {
             row for row in Trust.objects.all()
             if user.has_perm('trusts.change_trust:own', row)
@@ -85,7 +85,7 @@ class ExprParityTests(TestCase):
         self.assertIn(self.child, permitted_trusts)
         self.assertNotIn(self.isolated, permitted_trusts)
 
-        permitted_tickets = set(Ticket.objects.permitted('read:own', user))
+        permitted_tickets = set(Ticket.objects.permitted(user, 'read:own'))
         evaluated_tickets = {
             row for row in Ticket.objects.all()
             if user.has_perm('trusts_zero_tests.read_ticket:own', row)
@@ -96,7 +96,7 @@ class ExprParityTests(TestCase):
     def test_unknown_condition_fails_closed(self):
         user = User.objects.get(pk=self.user.pk)
         self.assertEqual(
-            list(Ticket.objects.permitted('read:nope16', user)),
+            list(Ticket.objects.permitted(user, 'read:nope16')),
             [],
         )
         with self.assertNumQueries(0):
@@ -106,7 +106,7 @@ class ExprParityTests(TestCase):
         self.assertTrue(
             user.has_perm('trusts_zero_tests.read_ticket:own', self.ticket)
         )
-        self.assertIn(self.ticket, set(Ticket.objects.permitted('read:own', user)))
+        self.assertIn(self.ticket, set(Ticket.objects.permitted(user, 'read:own')))
 
 
 class BuilderOnceTests(TestCase):
@@ -131,7 +131,7 @@ class BuilderOnceTests(TestCase):
         code = 'trusts_zero_tests.read_category:spy'
         self.assertTrue(user.has_perm(code, self.keep))
         self.assertFalse(user.has_perm(code, self.drop))
-        permitted = set(Category.objects.permitted('read:spy', user))
+        permitted = set(Category.objects.permitted(user, 'read:spy'))
         self.assertEqual(permitted, {self.keep})
         self.assertEqual(len(category_spy.calls), 1)
 

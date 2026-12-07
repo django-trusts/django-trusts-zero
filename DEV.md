@@ -7,10 +7,11 @@ points at `README.md`, not this file.
 
 ## Current pairing
 
-This tree is `django-trusts-zero==0.12.0.dev0`. The companion
+This tree is `django-trusts-zero==1.1.0b1`. The companion
 django-trusts revision is the `django-trusts.git@` line in
-`requirements.txt` (Core #378 head). That line is the only copy of
-the pin. CI reads it with `scripts/companion_pin.py`.
+`requirements.txt`. That line is the only copy of the pin. CI reads it
+with `scripts/companion_pin.py`. The package floor stays
+`django-trusts>=1.1.0b1,<2`.
 `workflow_dispatch` workflow `.github/workflows/follow-core-dev.yml`
 pairs Zero and Core branches (`dev`↔`dev`, `main`↔`main`): optional
 `core_sha`, or the Core tip of `refs/heads/<Zero ref>` when empty (Zero
@@ -48,7 +49,7 @@ AUTHENTICATION_BACKENDS = (
 )
 ```
 
-`Requires-Dist`: `django-trusts>=1.0.0rc1,<2`.
+`Requires-Dist`: `django-trusts>=1.1.0b1,<2`.
 
 The old settings path `'trusts.backends.TrustModelBackend'` fails at
 startup with `ImproperlyConfigured`. Persisted Django app label,

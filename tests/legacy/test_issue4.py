@@ -53,13 +53,13 @@ class LiveOwnConditionTest(TestCase):
         self.assertTrue(self.user.has_perm(self.change_own, self.owned_open))
         self.assertFalse(self.user.has_perm(self.change_own, self.managed_open))
         self.assertEqual(
-            set(Ticket.objects.permitted(self.change_own, self.user).values_list(
+            set(Ticket.objects.permitted(self.user, self.change_own).values_list(
                 'pk', flat=True,
             )),
             {self.owned_open.pk},
         )
         self.assertFalse(
-            Ticket.objects.permitted(self.change_own, self.user1).exists()
+            Ticket.objects.permitted(self.user1, self.change_own).exists()
         )
 
     def test_trust_own_requires_the_settlor(self):
@@ -86,13 +86,13 @@ class LiveOwnConditionTest(TestCase):
         self.assertFalse(self.user1.has_perm(perm, child))
         self.assertIn(
             child.pk,
-            Trust.objects.permitted(perm, self.user).values_list('pk', flat=True),
+            Trust.objects.permitted(self.user, perm).values_list('pk', flat=True),
         )
         self.assertNotIn(
             child.pk,
-            Trust.objects.permitted(perm, self.user1).values_list('pk', flat=True),
+            Trust.objects.permitted(self.user1, perm).values_list('pk', flat=True),
         )
         self.assertEqual(
-            set(Trust.objects.permitted(perm, self.user).values_list('pk', flat=True)),
+            set(Trust.objects.permitted(self.user, perm).values_list('pk', flat=True)),
             set(t.pk for t in Trust.objects.all() if self.user.has_perm(perm, t)),
         )

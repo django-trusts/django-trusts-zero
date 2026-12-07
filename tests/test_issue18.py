@@ -236,7 +236,7 @@ class GroupCeilingPathTests(TestCase):
         self.assertTrue(self.user.has_perm(self.code, self.category))
         self.assertIn(
             self.category.pk,
-            Category.objects.permitted('read', self.user).values_list('pk', flat=True),
+            Category.objects.permitted(self.user, 'read').values_list('pk', flat=True),
         )
         self.assertFalse(
             Trust.objects.filter_by_user_content_perm(
@@ -255,7 +255,7 @@ class GroupCeilingPathTests(TestCase):
         self.assertTrue(self.user.has_perm(self.code, self.category))
         self.assertIn(
             self.category.pk,
-            Category.objects.permitted('read', self.user).values_list('pk', flat=True),
+            Category.objects.permitted(self.user, 'read').values_list('pk', flat=True),
         )
 
     def test_neither_ceiling_denies_and_write_is_rejected(self):
@@ -274,10 +274,10 @@ class GroupCeilingPathTests(TestCase):
         self.user.save()
         self._reload()
         self.assertFalse(self.user.has_perm(self.code, self.category))
-        self.assertFalse(Category.objects.permitted('read', self.user).exists())
+        self.assertFalse(Category.objects.permitted(self.user, 'read').exists())
         from django.contrib.auth.models import AnonymousUser
         self.assertFalse(
-            Category.objects.permitted('read', AnonymousUser()).exists()
+            Category.objects.permitted(AnonymousUser(), 'read').exists()
         )
 
 

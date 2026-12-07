@@ -188,7 +188,7 @@ class PublicRegisterAuthorizationTests(TestCase):
         self.assertTrue(self.user.has_perm(self.code, self.category))
         self.assertIn(
             self.category.pk,
-            Category.objects.permitted('read', self.user).values_list(
+            Category.objects.permitted(self.user, 'read').values_list(
                 'pk', flat=True,
             ),
         )
@@ -198,7 +198,7 @@ class PublicRegisterAuthorizationTests(TestCase):
         self.assertFalse(self.user.has_perm(self.code, self.category))
         self.assertNotIn(
             self.category.pk,
-            Category.objects.permitted('read', self.user).values_list(
+            Category.objects.permitted(self.user, 'read').values_list(
                 'pk', flat=True,
             ),
         )
@@ -252,7 +252,7 @@ class PublicRegisterAuthorizationTests(TestCase):
         self._reload()
         self.assertFalse(self.user.has_perm(self.code, self.category))
         self.assertFalse(
-            Category.objects.permitted('read', self.user).exists()
+            Category.objects.permitted(self.user, 'read').exists()
         )
 
     def test_removing_direct_group_ceiling_denies_with_local_grant(self):

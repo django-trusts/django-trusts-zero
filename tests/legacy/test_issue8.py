@@ -67,7 +67,7 @@ class PermittedQuerySetTest(Issue8FixtureMixin, TestCase):
         )
 
     def _assert_list_direct_parity(self, perm, user):
-        qs = Category.objects.permitted(perm.codename, user)
+        qs = Category.objects.permitted(user, perm.codename)
         self.assertEqual(set(qs.values_list('pk', flat=True)), self._direct_pks(perm, user))
         sql = str(qs.query)
         self.assertTrue(
@@ -83,8 +83,8 @@ class PermittedQuerySetTest(Issue8FixtureMixin, TestCase):
         ).save()
         reload_test_users(self)
         self._assert_list_direct_parity(self.perm_read, self.user)
-        self.assertIn(self.content.pk, Category.objects.permitted('read', self.user).values_list('pk', flat=True))
-        self.assertNotIn(self.content_b.pk, Category.objects.permitted('read', self.user).values_list('pk', flat=True))
+        self.assertIn(self.content.pk, Category.objects.permitted(self.user, 'read').values_list('pk', flat=True))
+        self.assertNotIn(self.content_b.pk, Category.objects.permitted(self.user, 'read').values_list('pk', flat=True))
 
     def test_group_permissions_path(self):
         self.perm_read.group_set.add(self.group)
@@ -101,7 +101,7 @@ class PermittedQuerySetTest(Issue8FixtureMixin, TestCase):
         enable_local_group_grant(self.org, self.group, self.perm_read)
         reload_test_users(self)
         self.assertTrue(self.user.has_perm(self.get_perm_code(self.perm_read), self.content))
-        qs = Category.objects.permitted('read_category', self.user)
+        qs = Category.objects.permitted(self.user, 'read_category')
         self.assertIn(self.content.pk, qs.values_list('pk', flat=True))
         self._assert_list_direct_parity(self.perm_read, self.user)
 
@@ -112,7 +112,7 @@ class PermittedQuerySetTest(Issue8FixtureMixin, TestCase):
         self.user.is_active = False
         self.user.save()
         reload_test_users(self)
-        self.assertFalse(Category.objects.permitted('read', self.user).exists())
+        self.assertFalse(Category.objects.permitted(self.user, 'read').exists())
         self.assertFalse(self.user.has_perm(self.get_perm_code(self.perm_read), self.content))
 
     def test_get_permission_uses_configured_model(self):
@@ -149,11 +149,11 @@ class PermittedQuerySetTest(Issue8FixtureMixin, TestCase):
         )
         self.assertFalse(self.user.has_perm('%s:own' % unconditioned, self.content))
         self.assertEqual(
-            list(Category.objects.permitted('read_category:own', self.user)),
+            list(Category.objects.permitted(self.user, 'read_category:own')),
             [],
         )
         self.assertEqual(
-            set(Category.objects.permitted(unconditioned, self.user).values_list('pk', flat=True)),
+            set(Category.objects.permitted(self.user, unconditioned).values_list('pk', flat=True)),
             {self.content.pk},
         )
 

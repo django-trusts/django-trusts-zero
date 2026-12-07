@@ -74,7 +74,7 @@ class ExplicitGroupAuthorizationTests(TestCase):
         self.assertIn(self.read_code, self.user.get_group_permissions(both))
         self.assertIn(
             self.category.pk,
-            Category.objects.permitted('read', self.user).values_list(
+            Category.objects.permitted(self.user, 'read').values_list(
                 'pk', flat=True,
             ),
         )
@@ -94,7 +94,7 @@ class ExplicitGroupAuthorizationTests(TestCase):
         self.assertFalse(self.user.has_perm(self.change_code, self.category))
         self.assertNotIn(
             self.category.pk,
-            Category.objects.permitted('change', self.user).values_list(
+            Category.objects.permitted(self.user, 'change').values_list(
                 'pk', flat=True,
             ),
         )
@@ -120,7 +120,7 @@ class ExplicitGroupAuthorizationTests(TestCase):
         self.assertEqual(self.user.get_group_permissions(one), set())
         self.assertIn(
             self.category.pk,
-            Category.objects.permitted('read', self.user).values_list(
+            Category.objects.permitted(self.user, 'read').values_list(
                 'pk', flat=True,
             ),
         )

@@ -58,7 +58,7 @@ class TrustGroupIntersectionTest(Issue8FixtureMixin, TestCase):
         self.assertFalse(self._has_read(self.user, self.content))
         self.assertNotIn(
             self.content.pk,
-            Category.objects.permitted('read', self.user).values_list('pk', flat=True),
+            Category.objects.permitted(self.user, 'read').values_list('pk', flat=True),
         )
 
     def test_02_trustgroup_without_local_denies(self):
@@ -91,7 +91,7 @@ class TrustGroupIntersectionTest(Issue8FixtureMixin, TestCase):
         self.assertFalse(self._has_read(self.user, self.content))
         self.assertNotIn(
             self.content.pk,
-            Category.objects.permitted('read', self.user).values_list('pk', flat=True),
+            Category.objects.permitted(self.user, 'read').values_list('pk', flat=True),
         )
 
     def test_03b_permissions_add_outside_ceiling_rejected(self):
@@ -195,10 +195,10 @@ class TrustGroupIntersectionTest(Issue8FixtureMixin, TestCase):
         self.user.save()
         reload_test_users(self)
         self.assertFalse(self._has_read(self.user, self.content))
-        self.assertFalse(Category.objects.permitted('read', self.user).exists())
+        self.assertFalse(Category.objects.permitted(self.user, 'read').exists())
         anon = AnonymousUser()
         self.assertFalse(self._has_read(anon, self.content))
-        self.assertFalse(Category.objects.permitted('read', anon).exists())
+        self.assertFalse(Category.objects.permitted(anon, 'read').exists())
 
     def test_11_has_perm_permitted_parity(self):
         enable_local_group_grant(self.org, self.group, self.perm_read)
@@ -210,10 +210,10 @@ class TrustGroupIntersectionTest(Issue8FixtureMixin, TestCase):
             obj.pk for obj in Category.objects.all()
             if self.user.has_perm(self.get_perm_code(self.perm_read), obj)
         )
-        listed = set(Category.objects.permitted('read', self.user).values_list('pk', flat=True))
+        listed = set(Category.objects.permitted(self.user, 'read').values_list('pk', flat=True))
         self.assertEqual(direct, listed)
         self.assertEqual(direct, {self.content.pk, self.content_b.pk})
-        sql = str(Category.objects.permitted('read', self.user).query)
+        sql = str(Category.objects.permitted(self.user, 'read').query)
         self.assertTrue(
             'JOIN' in sql.upper() or 'EXISTS' in sql.upper(),
             'permitted() must filter in SQL. SQL was: %s' % sql,

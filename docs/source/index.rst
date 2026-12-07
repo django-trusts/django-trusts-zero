@@ -37,7 +37,7 @@ dependency and does not provide a Django application. ``ZeroConfig`` keeps
 the historical app label ``trusts`` so existing migrations, tables, content
 types, permissions, and stored rows retain their identities.
 
-Concrete model surface
+Concrete model API
 ----------------------
 
 Representative imports are:
@@ -62,7 +62,7 @@ ceilings.
 Authorization
 -------------
 
-Object checks use Django's normal permission surface:
+Object checks use Django's normal permission API:
 
 .. code-block:: python
 
@@ -77,22 +77,22 @@ is that object's content type. A group that holds both a category
 permission and a group permission grants each one only on its own model.
 Asking the group permission about a category is a denial (``False``, and
 the codename is absent from ``get_all_permissions``, ``get_group_permissions``,
-and ``.permitted()`` / ``.authorized()``). ``user.has_perm`` takes the
-permission string. The permission row is passed to ``.authorized()`` and
+and ``.permitted()``). ``user.has_perm`` takes the
+permission string. The permission row is passed to ``.permitted()`` and
 ``filter_by_user_content_perm``. The string check does not raise, and
 it does not read the codename. Django's active-superuser shortcut can
 still make ``user.has_perm`` return ``True`` before this check runs.
-``.authorized()``, enumeration, and Trust-row ``filter_by_user_content_perm``
+``.permitted()``, enumeration, and Trust-row ``filter_by_user_content_perm``
 do not copy that shortcut.
 
 Filter before slicing or pagination:
 
 .. code-block:: python
 
-   page = Receipt.objects.permitted("read", request.user)[:25]
+   page = Receipt.objects.permitted(request.user, "read")[:25]
 
-``ContentQuerySet.permitted`` is Zero's Django-permission codec over
-``.authorized``. ``get_permission`` resolves a Django permission for the
+``ContentQuerySet.permitted(user, permission)`` is Zero's Django-permission
+codec over core ``granted``. ``get_permission`` resolves a Django permission for the
 model. To list the Trust rows a user may administer, filter by the
 permission held on the Trust row itself:
 
@@ -116,7 +116,7 @@ matched in the SQL, on the queryset's database, when the queryset is
 evaluated. The caller's app label is not written into that predicate. Inactive or anonymous users also get an empty
 queryset, and a ``:condition`` suffix is refused. Malformed, unsupported, or unregistered policy fails closed
 on the other surfaces. List filtering for content rows still compiles
-through core ``granted`` by way of ``.authorized``.
+through core ``granted`` by way of ``.permitted(user, permission)``.
 
 Register protected content
 --------------------------
@@ -196,14 +196,14 @@ Zero:
 
    from trusts.zero.decorators import P, R, K, G, O, permission_required
 
-Core's ``authorization_required`` remains a Core API.
+Core's ``permission_required`` remains a Core API.
 
 Supported versions and limits
 -----------------------------
 
 * Python 3.12, 3.13, and 3.14
 * Django 6.1
-* ``django-trusts>=1.0.0rc1,<2``
+* ``django-trusts>=1.1.0b1,<2``
 * Named permission conditions are registration-time builders. Core
   invokes the callable once with symbolic ``(u, p, o)``, stores IR only,
   and never runs it during ``has_perm`` or ``.permitted()``.
