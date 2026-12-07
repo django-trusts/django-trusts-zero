@@ -12,10 +12,14 @@ django-trusts revision is the `django-trusts.git@` line in
 `requirements.txt` (Core #378 head). That line is the only copy of
 the pin. CI reads it with `scripts/companion_pin.py`.
 `workflow_dispatch` workflow `.github/workflows/follow-core-dev.yml`
-tests against a Core commit (`core_sha` input, or `dev` tip when empty);
-Grok Bot dispatches it on Core `dev` pushes. The GitHub dispatch API
-requires the workflow on Zero's default branch (`main`) — until promoted,
-run it manually from a branch that contains the file.
+pairs Zero and Core branches (`dev`↔`dev`, `main`↔`main`): optional
+`core_sha`, or the Core tip of `refs/heads/<Zero ref>` when empty (Zero
+ref must be `dev` or `main`). Grok Bot dispatches on Core `dev` pushes
+onto Zero `dev` (failures are yellow — visible on Zero Actions only) and
+on Core `main` onto Zero `main` (failures are red — Grok Bot alerts
+Thomas). The GitHub dispatch API resolves the workflow on Zero `main`;
+until the file is on `main`, run it from the Actions UI on a branch that
+contains it.
 
 Earlier unpublished Zero snapshots used `2.0.0.dev0` / `dev1` / `dev2`.
 Those values are not a public compatibility line.

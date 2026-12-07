@@ -1,13 +1,15 @@
 name: Follow Core dev
 
 run-name: >-
-  ${{ github.event.inputs.core_sha != '' && format('Follow Core @{0}', github.event.inputs.core_sha) || 'Follow Core dev tip' }}
+  ${{ format('Follow Core {0} {1}', github.ref_name, github.event.inputs.core_sha != '' && format('@{0}', github.event.inputs.core_sha) || 'tip') }}
 
 on:
   workflow_dispatch:
     inputs:
       core_sha:
-        description: Core commit to test (empty = resolve refs/heads/dev tip)
+        description: >-
+          Core commit to test (empty = resolve refs/heads/<Zero ref> tip;
+          Zero ref must be dev or main)
         required: false
         type: string
         default: ''
@@ -17,33 +19,46 @@ permissions:
 
 jobs:
   resolve_sha:
-    name: Resolve Core SHA under test
+    name: Resolve Core ${{ github.ref_name }} SHA
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.core_sha.outputs.sha }}
+      core_branch: ${{ steps.core_sha.outputs.core_branch }}
     steps:
     - name: Resolve Core SHA under test
       id: core_sha
+      env:
+        CORE_SHA_INPUT: ${{ inputs.core_sha }}
+        ZERO_REF_NAME: ${{ github.ref_name }}
       run: |
-        input='${{ github.event.inputs.core_sha }}'
-        if [ -n "$input" ]; then
-          if ! printf '%s' "$input" | grep -Eq '^[0-9a-f]{40}$'; then
+        core_branch="$ZERO_REF_NAME"
+        if [ -n "$CORE_SHA_INPUT" ]; then
+          if ! printf '%s' "$CORE_SHA_INPUT" | grep -Eq '^[0-9a-f]{40}$'; then
             echo "core_sha must be empty or exactly 40 lowercase hex digits" >&2
             exit 1
           fi
-          sha="$input"
+          sha="$CORE_SHA_INPUT"
         else
-          sha=$(git ls-remote https://github.com/django-trusts/django-trusts refs/heads/dev | awk '{print $1}')
+          case "$core_branch" in
+            dev|main) ;;
+            *)
+              echo "empty core_sha requires Zero ref dev or main; got ${core_branch}" >&2
+              exit 1
+              ;;
+          esac
+          sha=$(git ls-remote https://github.com/django-trusts/django-trusts "refs/heads/${core_branch}" | awk '{print $1}')
           if [ -z "$sha" ]; then
-            echo "Could not resolve django-trusts refs/heads/dev" >&2
+            echo "Could not resolve django-trusts refs/heads/${core_branch}" >&2
             exit 1
           fi
         fi
         echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+        echo "core_branch=${core_branch}" >> "$GITHUB_OUTPUT"
+        echo "Core branch under test: ${core_branch}"
         echo "Core SHA under test: ${sha}"
 
   tests:
-    name: tests vs Core @${{ needs.resolve_sha.outputs.sha }}
+    name: tests vs Core ${{ needs.resolve_sha.outputs.core_branch }} @${{ needs.resolve_sha.outputs.sha }}
     needs: resolve_sha
     runs-on: ubuntu-latest
     env:
@@ -59,11 +74,12 @@ jobs:
       with:
         python-version: "3.12"
     - name: Verify Core checkout matches SHA under test
+      env:
+        EXPECTED_KERNEL_SHA: ${{ needs.resolve_sha.outputs.sha }}
       run: |
         head=$(git -C "$KERNEL_CHECKOUT" rev-parse HEAD)
-        expected='${{ needs.resolve_sha.outputs.sha }}'
-        if [ "$head" != "$expected" ]; then
-          echo "KERNEL_CHECKOUT HEAD $head does not match Core SHA under test $expected" >&2
+        if [ "$head" != "$EXPECTED_KERNEL_SHA" ]; then
+          echo "KERNEL_CHECKOUT HEAD $head does not match Core SHA under test $EXPECTED_KERNEL_SHA" >&2
           exit 1
         fi
         echo "kernel_head $head"
