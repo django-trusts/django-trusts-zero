@@ -1,6 +1,6 @@
 """Legacy request decorators: ``P``, ``R``, ``K``, ``G``, ``O``, ``permission_required``.
 
-``parse_perm_code`` comes from ``trusts.utils``; this module does not fork it.
+Dotted permission codes use ``parse_perm_code`` from ``trusts.zero.policy``.
 """
 
 from functools import wraps
@@ -14,8 +14,8 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import resolve_url
 from django.http import Http404
 
-from trusts.utils import parse_perm_code
 from trusts.zero import get_permission_model
+from trusts.zero.policy import parse_perm_code
 
 
 class P(object):
