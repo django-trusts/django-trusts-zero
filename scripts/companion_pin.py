@@ -30,6 +30,7 @@ SHA = re.compile(r'[0-9a-f]{40}')
 PIN_SURFACES = (
     'DEV.md',
     '.github/workflows/ci.yml',
+    '.github/workflows/follow-core-dev.yml',
     'scripts/verify-kernel-checkout.py',
 )
 
